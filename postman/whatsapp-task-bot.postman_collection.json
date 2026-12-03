@@ -1,0 +1,726 @@
+{
+  "info": {
+    "name": "WhatsApp Task Bot",
+    "_postman_id": "8c1f3f6e-1d2b-4b44-9f7e-wa-task-bot",
+    "description": "Set the collection variables (base_url, secrets, numbers) before running. Never share an exported collection that contains real secrets.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "app_secret",
+      "value": ""
+    },
+    {
+      "key": "verify_token",
+      "value": ""
+    },
+    {
+      "key": "cron_secret",
+      "value": ""
+    },
+    {
+      "key": "admin_token",
+      "value": ""
+    },
+    {
+      "key": "tl_number",
+      "value": "919800000001"
+    },
+    {
+      "key": "employee_number",
+      "value": "919800000003"
+    },
+    {
+      "key": "last_message_id",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Health",
+      "item": [
+        {
+          "name": "GET /health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/health",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "health"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET /health/ready (database)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/health/ready",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "health",
+                "ready"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Meta webhook",
+      "item": [
+        {
+          "name": "GET /webhook verification (returns challenge)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/webhook?hub.mode=subscribe&hub.verify_token={{verify_token}}&hub.challenge=12345",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "webhook"
+              ],
+              "query": [
+                {
+                  "key": "hub.mode",
+                  "value": "subscribe"
+                },
+                {
+                  "key": "hub.verify_token",
+                  "value": "{{verify_token}}"
+                },
+                {
+                  "key": "hub.challenge",
+                  "value": "12345"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('echoes challenge', () => pm.expect(pm.response.text()).to.eql('12345'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Team Leader assigns task (signed)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/webhook",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "webhook"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('sender', '{{tl_number}}');",
+                  "pm.variables.set('message_text', 'TASK @Ravi Create beta report');",
+                  "// Builds the webhook body with real values, then signs it exactly like Meta does.",
+                  "const msgId = pm.variables.get('reuse_message_id') === 'true' && pm.collectionVariables.get('last_message_id')",
+                  "    ? pm.collectionVariables.get('last_message_id')",
+                  "    : 'wamid.POSTMAN.' + Date.now();",
+                  "pm.collectionVariables.set('last_message_id', msgId);",
+                  "const body = {",
+                  "  object: 'whatsapp_business_account',",
+                  "  entry: [{ id: 'POSTMAN', changes: [{ field: 'messages', value: {",
+                  "    messaging_product: 'whatsapp',",
+                  "    metadata: { display_phone_number: '15550000000', phone_number_id: 'POSTMAN' },",
+                  "    contacts: [{ wa_id: pm.variables.get('sender'), profile: { name: 'Postman' } }],",
+                  "    messages: [{ from: pm.variables.get('sender'), id: msgId, timestamp: String(Math.floor(Date.now()/1000)),",
+                  "                 type: 'text', text: { body: pm.variables.get('message_text') } }]",
+                  "  }}]}]",
+                  "};",
+                  "const raw = JSON.stringify(body);",
+                  "pm.request.body.update(raw);",
+                  "const sig = CryptoJS.HmacSHA256(raw, pm.collectionVariables.get('app_secret')).toString(CryptoJS.enc.Hex);",
+                  "pm.request.headers.upsert({ key: 'X-Hub-Signature-256', value: 'sha256=' + sig });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST same message again (duplicate \u2192 ignored)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/webhook",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "webhook"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('sender', '{{tl_number}}');",
+                  "pm.variables.set('message_text', 'TASK @Ravi Create beta report');",
+                  "pm.variables.set('reuse_message_id', 'true');",
+                  "// Builds the webhook body with real values, then signs it exactly like Meta does.",
+                  "const msgId = pm.variables.get('reuse_message_id') === 'true' && pm.collectionVariables.get('last_message_id')",
+                  "    ? pm.collectionVariables.get('last_message_id')",
+                  "    : 'wamid.POSTMAN.' + Date.now();",
+                  "pm.collectionVariables.set('last_message_id', msgId);",
+                  "const body = {",
+                  "  object: 'whatsapp_business_account',",
+                  "  entry: [{ id: 'POSTMAN', changes: [{ field: 'messages', value: {",
+                  "    messaging_product: 'whatsapp',",
+                  "    metadata: { display_phone_number: '15550000000', phone_number_id: 'POSTMAN' },",
+                  "    contacts: [{ wa_id: pm.variables.get('sender'), profile: { name: 'Postman' } }],",
+                  "    messages: [{ from: pm.variables.get('sender'), id: msgId, timestamp: String(Math.floor(Date.now()/1000)),",
+                  "                 type: 'text', text: { body: pm.variables.get('message_text') } }]",
+                  "  }}]}]",
+                  "};",
+                  "const raw = JSON.stringify(body);",
+                  "pm.request.body.update(raw);",
+                  "const sig = CryptoJS.HmacSHA256(raw, pm.collectionVariables.get('app_secret')).toString(CryptoJS.enc.Hex);",
+                  "pm.request.headers.upsert({ key: 'X-Hub-Signature-256', value: 'sha256=' + sig });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST employee replies Done (signed)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/webhook",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "webhook"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('sender', '{{employee_number}}');",
+                  "pm.variables.set('message_text', 'Done');",
+                  "// Builds the webhook body with real values, then signs it exactly like Meta does.",
+                  "const msgId = pm.variables.get('reuse_message_id') === 'true' && pm.collectionVariables.get('last_message_id')",
+                  "    ? pm.collectionVariables.get('last_message_id')",
+                  "    : 'wamid.POSTMAN.' + Date.now();",
+                  "pm.collectionVariables.set('last_message_id', msgId);",
+                  "const body = {",
+                  "  object: 'whatsapp_business_account',",
+                  "  entry: [{ id: 'POSTMAN', changes: [{ field: 'messages', value: {",
+                  "    messaging_product: 'whatsapp',",
+                  "    metadata: { display_phone_number: '15550000000', phone_number_id: 'POSTMAN' },",
+                  "    contacts: [{ wa_id: pm.variables.get('sender'), profile: { name: 'Postman' } }],",
+                  "    messages: [{ from: pm.variables.get('sender'), id: msgId, timestamp: String(Math.floor(Date.now()/1000)),",
+                  "                 type: 'text', text: { body: pm.variables.get('message_text') } }]",
+                  "  }}]}]",
+                  "};",
+                  "const raw = JSON.stringify(body);",
+                  "pm.request.body.update(raw);",
+                  "const sig = CryptoJS.HmacSHA256(raw, pm.collectionVariables.get('app_secret')).toString(CryptoJS.enc.Hex);",
+                  "pm.request.headers.upsert({ key: 'X-Hub-Signature-256', value: 'sha256=' + sig });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST employee replies Done T-0001 (signed)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/webhook",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "webhook"
+              ],
+              "variable": []
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.variables.set('sender', '{{employee_number}}');",
+                  "pm.variables.set('message_text', 'Done T-0001');",
+                  "// Builds the webhook body with real values, then signs it exactly like Meta does.",
+                  "const msgId = pm.variables.get('reuse_message_id') === 'true' && pm.collectionVariables.get('last_message_id')",
+                  "    ? pm.collectionVariables.get('last_message_id')",
+                  "    : 'wamid.POSTMAN.' + Date.now();",
+                  "pm.collectionVariables.set('last_message_id', msgId);",
+                  "const body = {",
+                  "  object: 'whatsapp_business_account',",
+                  "  entry: [{ id: 'POSTMAN', changes: [{ field: 'messages', value: {",
+                  "    messaging_product: 'whatsapp',",
+                  "    metadata: { display_phone_number: '15550000000', phone_number_id: 'POSTMAN' },",
+                  "    contacts: [{ wa_id: pm.variables.get('sender'), profile: { name: 'Postman' } }],",
+                  "    messages: [{ from: pm.variables.get('sender'), id: msgId, timestamp: String(Math.floor(Date.now()/1000)),",
+                  "                 type: 'text', text: { body: pm.variables.get('message_text') } }]",
+                  "  }}]}]",
+                  "};",
+                  "const raw = JSON.stringify(body);",
+                  "pm.request.body.update(raw);",
+                  "const sig = CryptoJS.HmacSHA256(raw, pm.collectionVariables.get('app_secret')).toString(CryptoJS.enc.Hex);",
+                  "pm.request.headers.upsert({ key: 'X-Hub-Signature-256', value: 'sha256=' + sig });"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST bad signature (expect 401)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Hub-Signature-256",
+                "value": "sha256=deadbeef"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/webhook",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "webhook"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"object\":\"whatsapp_business_account\",\"entry\":[]}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Scheduler",
+      "item": [
+        {
+          "name": "POST /trigger-reminders (what pg_cron calls)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Cron-Secret",
+                "value": "{{cron_secret}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/trigger-reminders",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "trigger-reminders"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Admin (TEST env only)",
+      "item": [
+        {
+          "name": "POST simulate task age 65 min (reminder 1)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-Token",
+                "value": "{{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/simulate-age",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "simulate-age"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"ref\": \"T-0001\", \"minutes\": 65}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST simulate task age 245 min (escalation)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-Token",
+                "value": "{{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/simulate-age",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "simulate-age"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"ref\": \"T-0001\", \"minutes\": 245}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST run scheduler now",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Admin-Token",
+                "value": "{{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/run-scheduler",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "run-scheduler"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET pending tasks (IST)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Admin-Token",
+                "value": "{{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/pending",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "pending"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST inbound text without signing",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "X-Admin-Token",
+                "value": "{{admin_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/admin/inbound-text",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "admin",
+                "inbound-text"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"from_number\": \"{{tl_number}}\", \"text\": \"TASK @Ravi Send payout sheet\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

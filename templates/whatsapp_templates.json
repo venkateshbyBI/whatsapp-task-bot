@@ -1,0 +1,84 @@
+[
+  {
+    "name": "task_assignment_v1",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Hi {{1}}, a new task has been assigned by {{2}}.\n\nTask: {{3}}\nRef: {{4}}\n\nReply Done when completed.",
+        "example": {
+          "body_text": [
+            [
+              "Ravi",
+              "Arun",
+              "Create beta report",
+              "T-0142"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "task_reminder_v1",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Reminder {{1}}: Your task is still pending. Please complete: {{2}} ({{3}}).\n\nReply Done when completed.",
+        "example": {
+          "body_text": [
+            [
+              "1",
+              "Create beta report",
+              "T-0142"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "task_final_reminder_v1",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Final reminder: Your task is still pending. Please complete it immediately: {{1}} ({{2}}).\n\nReply Done when completed.",
+        "example": {
+          "body_text": [
+            [
+              "Create beta report",
+              "T-0142"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "task_escalation_v1",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Task Escalation Alert! Task assigned to {{1}} has not been completed within 4 hours.\n\nTask: {{2}} ({{3}})\nAssigned at: {{4}}\n\nPlease connect with {{5}} and resolve any issues.",
+        "example": {
+          "body_text": [
+            [
+              "Ravi",
+              "Create beta report",
+              "T-0142",
+              "03 Dec 2026, 10:15 AM IST",
+              "Ravi"
+            ]
+          ]
+        }
+      }
+    ]
+  }
+]

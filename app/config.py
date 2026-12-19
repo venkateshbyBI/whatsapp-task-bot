@@ -54,6 +54,8 @@ class Settings(BaseSettings):
     scheduler_batch_size: int = 50
     scheduler_time_budget_seconds: int = 20
     lease_seconds: int = 120
+    recovery_min_age_seconds: int = 300      # unprocessed inbound messages older than this are retried
+    recovery_batch_size: int = 20
 
     # ---- Behaviour
     tl_confirmation: bool = True

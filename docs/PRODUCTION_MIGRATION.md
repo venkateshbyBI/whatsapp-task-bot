@@ -1,6 +1,6 @@
 # Production migration checklist
 
-No code changes. You create a second Supabase project and a second Render service, and set
+No code changes. You create a second Supabase project and a second Railway service, and set
 `APP_ENV=production`. The test setup keeps working for future testing.
 
 ## A. Meta
@@ -22,18 +22,18 @@ No code changes. You create a second Supabase project and a second Render servic
 ## B. Supabase (new project `wa-task-bot-prod`)
 - [ ] Run `001`–`005`, then `seed_production.sql` with your real team (this sets
       `environment = production`, which makes the database refuse simulations).
-- [ ] Copy Project URL + secret key for Render.
+- [ ] Copy Project URL + secret key for Railway.
 - [ ] Backups: the free plan has none. Weekly export: Database → Backups is Pro-only, so run
       `pg_dump` with the connection string (Project Settings → Database) or export key tables as CSV.
 
-## C. Render (new service `whatsapp-task-bot-prod`)
-- [ ] Same repo/branch, same build/start commands, Free instance.
+## C. Railway (new environment or service `whatsapp-task-bot-prod`)
+- [ ] Same repo/branch; `railway.json` sets the start command and health check.
 - [ ] Environment = `.env.production.example` with production values; **new** `CRON_SECRET`,
       `META_VERIFY_TOKEN`; `ADMIN_TOKEN` empty; `TIME_SCALE=1`; `DRY_RUN=false`.
 - [ ] `/health/ready` → database ok. Startup fails on purpose if a test-only setting is present.
 
 ## D. Wire up
-- [ ] Meta app → WhatsApp → Configuration: callback `https://<prod>.onrender.com/webhook`, new
+- [ ] Meta app → WhatsApp → Configuration: callback `https://<prod-railway-domain>/webhook`, new
       verify token, subscribe `messages`. The app has one default callback URL; to keep the test
       service receiving events from the test WABA as well, either use a separate Meta app for
       testing or set a per-WABA override callback (Graph API `subscribed_apps`, see Meta's webhook docs).

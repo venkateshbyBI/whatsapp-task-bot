@@ -35,6 +35,20 @@ def test_assignment_parsing(text, ids, task):
     assert a.assignee_ids == ids and a.task_text == task and a.unresolved == []
 
 
+@pytest.mark.parametrize("text,ids,task", [
+    ("@Ravi\nTask: Create beta report", ["u-ravi"], "Create beta report"),
+    ("@venky\nTask: Create all brands daily reports", [], None),            # unknown name -> unresolved
+    ("@Priya Task: Create all brands daily reports", ["u-priya"], "Create all brands daily reports"),
+    ("@Ravi\nTask - send the payout sheet", ["u-ravi"], "Send the payout sheet"),
+    ("@Ravi task list for tomorrow", ["u-ravi"], "Task list for tomorrow"),   # 'task' as a normal word is kept
+])
+def test_assignment_task_label_format(text, ids, task):
+    a = DirectMessageParser().parse_assignment(inbound(text), DIRECTORY)
+    assert a.assignee_ids == ids
+    if task:
+        assert a.task_text == task
+
+
 def test_assignment_unknown_and_none():
     a = DirectMessageParser().parse_assignment(inbound("@Suresh fix the printer"), DIRECTORY)
     assert a.assignee_ids == [] and a.unresolved == ["Suresh"]

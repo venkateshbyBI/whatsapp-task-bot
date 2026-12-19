@@ -73,6 +73,15 @@ class Repository:
         await self._call("mark_message_processed", p_id=message_id, p_status=status,
                          p_error=(error or None) and error[:2000], p_task_id=task_id)
 
+    async def claim_stuck_messages(self, *, min_age_seconds: int, limit: int) -> list[dict]:
+        """Inbound messages saved but never processed (e.g. the app restarted mid-processing)."""
+        return await self._call("claim_stuck_messages", p_min_age_seconds=min_age_seconds,
+                                p_limit=limit) or []
+
+    # ---------------------------------------------------------------- group access control
+    async def get_group_config(self, group_id: str) -> dict | None:
+        return await self._call("get_group_config", p_group_id=group_id)
+
     # ---------------------------------------------------------------- tasks
     async def create_task(self, *, assigned_by: str, assigned_to: str, task_text: str,
                           source_message_id: str | None, channel: str = "direct",

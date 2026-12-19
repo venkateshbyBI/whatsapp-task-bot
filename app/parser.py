@@ -18,6 +18,7 @@ FILLER_WORDS = {"task", "is", "the", "it", "ok", "okay", "sir", "mam", "madam", 
 REF_TOKEN = re.compile(r"^#?t?-?\d{1,8}$", re.IGNORECASE)
 COMMAND_PREFIX = re.compile(r"^\s*(?:/task|task)\s*[:\-]?\s*", re.IGNORECASE)
 POLITE_PREFIX = re.compile(r"^(?:please|pls|plz|kindly)\b[\s,]*", re.IGNORECASE)
+TASK_LABEL = re.compile(r"^(?:/task|task)\s*[:\-]\s*", re.IGNORECASE)   # "Task: ..." label (colon or dash required)
 NUMBER_MENTION = re.compile(r"@\+?(\d{8,15})(?!\d)")
 BARE_NUMBER_START = re.compile(r"^\+?(\d{10,15})\b")
 LEFTOVER_MENTION = re.compile(r"@([^\s@,.;:!?]+)")
@@ -171,6 +172,7 @@ class MentionAssignmentParser:
 
 def clean_task_text(text: str) -> str:
     text = re.sub(r"\s+", " ", text).strip(" -:,.;\t\n")
+    text = TASK_LABEL.sub("", text, count=1).strip(" -:,.;")      # '@Venky \n Task: Create report'
     text = POLITE_PREFIX.sub("", text).strip(" -:,.;")
     return text[:1].upper() + text[1:] if text else ""
 

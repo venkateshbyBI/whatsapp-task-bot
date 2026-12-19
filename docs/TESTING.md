@@ -38,7 +38,7 @@ Prerequisites: RUNBOOK steps 2–7 done, people in `seed_test.sql` = your test r
 
 Two ways to skip the 4-hour wait (both refused in production, by the app and by the database):
 - **Simulate age:** POST `/admin/simulate-age` `{"ref":"T-0001","minutes":185}` then POST `/admin/run-scheduler`.
-- **Time scale:** set `TIME_SCALE=60` on the test Render service → reminders at 1, 2, 3 min,
+- **Time scale:** set `TIME_SCALE=60` on the test Railway service → reminders at 1, 2, 3 min,
   escalation at 4 min (pg_cron runs every 5 min; use `/admin/run-scheduler` for exact timing).
 
 | # | Steps | Expected result |
@@ -54,7 +54,7 @@ Two ways to skip the 4-hour wait (both refused in production, by the app and by 
 | 9 | `select status, completed_at from tasks where short_ref='T-000x';` | completed, timestamp |
 | 10 | simulate 245 → run scheduler | No message to anyone |
 | 11 | `select kind,status from task_notifications …` | escalation absent or cancelled |
-| 12 | `python -m scripts.send_test_webhook --url <render> --from <TL> --text "TASK @Ravi X" --message-id dup1` twice | One task only |
+| 12 | `python -m scripts.send_test_webhook --url <railway-url> --from <TL> --text "TASK @Ravi X" --message-id dup1` twice | One task only |
 | 13 | Temporarily remove Ravi from `TEST_ALLOWED_RECIPIENTS`, assign task | notification `failed`, logged in `task_activity_logs`, app keeps running |
 | 14 | `TASK @Ravi @Priya Prepare offers` | Two tasks, each person notified |
 | 15 | Give Ravi two tasks, he replies `Done` | List “Which task is done?”; pick one → only that one completes |

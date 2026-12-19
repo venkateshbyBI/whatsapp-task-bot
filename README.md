@@ -1,6 +1,6 @@
 # WhatsApp Task Assignment, Reminder & Escalation Bot
 
-Foresight Consulting Pvt Ltd · Meta WhatsApp Cloud API · Python FastAPI · Supabase Postgres · Render (free)
+Foresight Consulting Pvt Ltd · Meta WhatsApp Cloud API · Python FastAPI · Supabase Postgres · Railway
 
 A Team Leader assigns a task on WhatsApp → the employee is notified instantly → reminders at
 +1h, +2h, +3h → escalation to the Team Leader at +4h → the employee replies **Done** and
@@ -29,12 +29,13 @@ app/
   notifier.py    send one notification: re-check → template or free-form → record → retry
   scheduler.py   the 5-minute run: claim due stages, deliver
   timeutil.py    UTC storage, IST display
-sql/             001–006 migrations, seed_test.sql, seed_production.sql, vault_secrets.sql
+sql/             001–007 migrations (007 = authorized groups + message recovery), seed_test.sql, seed_production.sql, vault_secrets.sql
 tests/           unit tests + full workflow tests against real Postgres (Meta mocked)
 templates/       whatsapp_templates.json (submit to Meta)
 postman/         collection: webhook (auto-signed), scheduler, admin tools
 scripts/         templates.py (export/submit/status), send_test_webhook.py
-docs/            ARCHITECTURE, RUNBOOK, TESTING, MESSAGES, PRODUCTION_MIGRATION, TROUBLESHOOTING
+docs/            RAILWAY, PHASE1, ARCHITECTURE, RUNBOOK, TESTING, MESSAGES, PRODUCTION_MIGRATION, TROUBLESHOOTING
+railway.json    Railway start command, health check, restart policy
 main.py          shim so `uvicorn main:app` also works
 ```
 
@@ -54,7 +55,7 @@ Full setup and deployment: **[docs/RUNBOOK.md](docs/RUNBOOK.md)**.
 
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
-| GET | `/health` | — | liveness (Render health check) |
+| GET | `/health` | — | liveness (Railway health check) |
 | GET | `/health/ready` | — | database connectivity |
 | GET | `/webhook` | verify token | Meta webhook verification |
 | POST | `/webhook` | `X-Hub-Signature-256` | Meta events (messages + delivery statuses) |

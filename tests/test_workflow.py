@@ -302,3 +302,86 @@ def test_admin_inbound_text_endpoint(client, graph):
     assert r.status_code == 200 and task_row("T-0001")[4] == "Check stock"
     pending = client.get("/admin/pending", headers={"X-Admin-Token": ADMIN_TOKEN}).json()
     assert pending[0]["short_ref"] == "T-0001" and pending[0]["next_stage"] == "reminder 1 at 1h"
+
+
+# ---------------------------------------------------------------- group access control (Phase 1)
+GROUP_OK, GROUP_OFF, GROUP_UNKNOWN = "120363000000000001@g.us", "120363000000000002@g.us", "120363999999999999@g.us"
+
+
+def add_groups():
+    sql("insert into authorized_groups (whatsapp_group_id, group_name, tasks_enabled) values "
+        "(%s, 'Foresight Ops', true), (%s, 'Restaurant A', false)", GROUP_OK, GROUP_OFF)
+
+
+def test_group_message_ignored_when_groups_disabled(client, graph):
+    add_groups()
+    post_webhook(client, text_payload(ARUN, "TASK @Ravi Create beta report", group_id=GROUP_OK))
+    assert sql("select count(*) from tasks")[0][0] == 0 and graph.sent == []
+
+
+def test_group_task_created_only_in_authorized_group(make_client, graph):
+    client = make_client(groups_enabled=True)
+    add_groups()
+    post_webhook(client, text_payload(ARUN, "@Ravi\nTask: Create all brands daily reports", group_id=GROUP_OK))
+    status, _, _, _, text, _ = task_row("T-0001")
+    assert status == "pending" and text == "Create all brands daily reports"
+    assert sql("select channel, group_id from tasks")[0] == ("group", GROUP_OK)
+    assert len(graph.to(RAVI)) == 1                                  # instant DM to the assignee
+    confirm = graph.to(GROUP_OK)[-1]                                 # confirmation goes back to the group
+    assert confirm["recipient_type"] == "group" and "T-0001" in confirm["text"]["body"]
+
+
+def test_group_with_tasks_disabled_or_unknown_is_rejected_and_logged(make_client, graph):
+    client = make_client(groups_enabled=True)
+    add_groups()
+    post_webhook(client, text_payload(ARUN, "TASK @Ravi Restaurant request", group_id=GROUP_OFF))
+    post_webhook(client, text_payload(ARUN, "TASK @Ravi Other group request", group_id=GROUP_UNKNOWN))
+    assert sql("select count(*) from tasks")[0][0] == 0 and graph.sent == []
+    assert sql("select count(*) from task_activity_logs where action='group_rejected_not_authorized'")[0][0] == 2
+    assert {r[0] for r in sql("select processed_status from whatsapp_messages")} == {"ignored"}
+
+
+def test_done_in_unauthorized_group_does_not_complete(make_client, graph):
+    client = make_client(groups_enabled=True)
+    add_groups()
+    assign(client)                                                    # created by direct message
+    post_webhook(client, text_payload(RAVI, "Done", group_id=GROUP_OFF))
+    assert task_row("T-0001")[0] == "pending"
+    post_webhook(client, text_payload(RAVI, "Done", group_id=GROUP_OK))
+    assert task_row("T-0001")[0] == "completed"
+
+
+def test_direct_messages_still_work_with_groups_enabled(make_client, graph):
+    client = make_client(groups_enabled=True)
+    assign(client)
+    assert task_row("T-0001")[0] == "pending"
+
+
+# ---------------------------------------------------------------- restart recovery
+def test_stuck_inbound_message_is_recovered_by_scheduler(client, graph):
+    """A message saved as 'received' but never processed (app restarted) is processed on the next run."""
+    import json
+    raw = {"id": "wamid.IN.stuck1", "from": ARUN, "timestamp": "1796300000", "type": "text",
+           "text": {"body": "TASK @Ravi Create beta report"}}
+    sql("insert into whatsapp_messages (wa_message_id, direction, from_number, type, body, raw_payload, "
+        "processed_status, created_at) values ('wamid.IN.stuck1', 'inbound', %s, 'text', %s, %s::jsonb, "
+        "'received', now() - interval '10 minutes')", ARUN, raw["text"]["body"], json.dumps(raw))
+    result = run_scheduler(client)
+    assert result["recovered_messages"] == 1
+    assert task_row("T-0001")[4] == "Create beta report"
+    assert sql("select processed_status from whatsapp_messages where wa_message_id='wamid.IN.stuck1'")[0][0] == "processed"
+    run_scheduler(client)                                              # nothing recovered twice
+    assert sql("select count(*) from tasks")[0][0] == 1
+
+
+def test_fresh_unprocessed_message_is_not_taken_early(client):
+    sql("insert into whatsapp_messages (wa_message_id, direction, from_number, type, body, raw_payload, "
+        "processed_status) values ('wamid.IN.fresh', 'inbound', %s, 'text', 'x', '{}'::jsonb, 'received')", ARUN)
+    assert run_scheduler(client)["recovered_messages"] == 0
+
+
+# ---------------------------------------------------------------- production hardening
+def test_api_docs_hidden_in_production(make_client, monkeypatch):
+    monkeypatch.setenv("APP_ENV", "production")
+    client = make_client(app_env="production")
+    assert client.get("/docs").status_code == 404 and client.get("/openapi.json").status_code == 404

@@ -21,7 +21,7 @@ import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DB_URL = os.getenv("TEST_DATABASE_URL", "")
-MIGRATIONS = ["002_schema.sql", "003_functions.sql", "004_views.sql", "005_security.sql", "seed_test.sql"]
+MIGRATIONS = ["002_schema.sql", "003_functions.sql", "004_views.sql", "005_security.sql", "007_groups_and_recovery.sql", "seed_test.sql"]
 
 ARUN, ADMIN, RAVI, PRIYA, KARTHIK = ("919800000001", "919800000002", "919800000003",
                                      "919800000004", "919800000005")
@@ -88,11 +88,10 @@ def database():
             conn.execute((ROOT / "sql" / f).read_text())
     return DB_URL
 
-
 @pytest.fixture
 def clean_db(database):
     sql("truncate public.task_activity_logs, public.whatsapp_messages, public.task_notifications, "
-        "public.tasks restart identity cascade")
+        "public.tasks, public.authorized_groups restart identity cascade")
     sql("alter sequence public.task_short_ref_seq restart with 1")
     sql("update public.employees set last_inbound_at = null")
     sql("update public.app_settings set value = 'test' where key = 'environment'")
@@ -174,7 +173,7 @@ _msg_counter = itertools.count(1)
 
 
 def text_payload(from_number: str, text: str, msg_id: str | None = None, group_id: str | None = None) -> dict:
-    msg = {"from": from_number, "id": msg_id or f"wamid.IN.{next(_msg_counter)}", "timestamp": "1796300000",
+    msg = {"from": from_number, "id": msg_id or f"wamid.IN.{next(_msg_counter)}", "timestamp": str(int(__import__("time").time())),
            "type": "text", "text": {"body": text}}
     if group_id:
         msg["group_id"] = group_id
@@ -182,7 +181,7 @@ def text_payload(from_number: str, text: str, msg_id: str | None = None, group_i
 
 
 def interactive_payload(from_number: str, reply_id: str, title: str = "T-0001") -> dict:
-    msg = {"from": from_number, "id": f"wamid.IN.{next(_msg_counter)}", "timestamp": "1796300000",
+    msg = {"from": from_number, "id": f"wamid.IN.{next(_msg_counter)}", "timestamp": str(int(__import__("time").time())),
            "type": "interactive", "interactive": {"type": "list_reply",
                                                   "list_reply": {"id": reply_id, "title": title}}}
     return _wrap({"messages": [msg]})

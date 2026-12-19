@@ -1,4 +1,4 @@
-"""Send a correctly signed fake WhatsApp webhook to your running app (local or Render).
+"""Send a correctly signed fake WhatsApp webhook to your running app (local or Railway).
 
   python -m scripts.send_test_webhook --url http://127.0.0.1:8000 --from 919800000001 \
       --text "TASK @Ravi Create beta report"

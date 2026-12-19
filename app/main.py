@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hmac
 import logging
+import os
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Callable
@@ -50,7 +51,8 @@ def build_container(settings: Settings | None = None, repo: Repository | None = 
     repo = repo or Repository(SupabaseRpc(s.supabase_url, s.supabase_service_key.get_secret_value()))
     wa = wa or WhatsAppClient(s)
     notifier = Notifier(repo, wa, s)
-    return Container(s, repo, wa, notifier, InboundService(repo, wa, notifier, s), Scheduler(repo, notifier, s))
+    inbound = InboundService(repo, wa, notifier, s)
+    return Container(s, repo, wa, notifier, inbound, Scheduler(repo, notifier, s, inbound))
 
 
 def create_app(container_factory: Callable[[], Container] = build_container) -> FastAPI:
@@ -65,7 +67,11 @@ def create_app(container_factory: Callable[[], Container] = build_container) -> 
         yield
         await container.wa.aclose()
 
-    app = FastAPI(title="WhatsApp Task Automation API", version=__version__, lifespan=lifespan)
+    # Interactive API docs are a test convenience: switched off in production.
+    prod = os.getenv("APP_ENV", "test").strip().lower() == "production"
+    app = FastAPI(title="WhatsApp Task Automation API", version=__version__, lifespan=lifespan,
+                  docs_url=None if prod else "/docs", redoc_url=None if prod else "/redoc",
+                  openapi_url=None if prod else "/openapi.json")
 
     def c(request: Request) -> Container:
         return request.app.state.container

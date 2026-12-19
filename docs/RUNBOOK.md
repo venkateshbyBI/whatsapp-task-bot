@@ -1,7 +1,7 @@
 # Setup & Deploy Runbook (TEST environment)
 
-Order: GitHub → Supabase → local run → Render → Meta webhook → scheduler → templates → smoke test.
-Production uses the same steps with a second Supabase project and Render service
+Order: GitHub → Supabase → local run → Railway → Meta webhook → scheduler → templates → smoke test.
+Production uses the same steps with a second Supabase project and Railway service
 (see PRODUCTION_MIGRATION.md).
 
 ---
@@ -39,7 +39,7 @@ git push
    **Legacy API keys → service_role** key instead. Never use the publishable/anon key, never put
    the secret key in a browser or in Git.
 
-Steps 7 (Vault + cron) come after Render, because they need the Render URL.
+Steps 7 (Vault + cron) come after Railway, because they need the Railway URL.
 
 ---
 
@@ -64,23 +64,13 @@ in `/docs` (header `X-Admin-Token`). Messages are printed to the terminal instea
 
 ---
 
-## 4. Render (free web service)
+## 4. Railway
 
-1. https://dashboard.render.com → **New → Web Service** → connect GitHub → pick `whatsapp-task-bot`.
-2. Settings:
-   - Language: **Python 3** · Branch: `main` · Region: **Singapore**
-   - Build command: `pip install -r requirements.txt`
-   - Start command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-   - Instance type: **Free**
-3. **Environment variables**: add every line of your `.env.test` (key = value), plus
-   `PYTHON_VERSION=3.11.11`.
-4. **Advanced → Health Check Path**: `/health`.
-5. **Create Web Service**. Wait for “Your service is live”. Your URL looks like
-   `https://whatsapp-task-bot-xxxx.onrender.com`.
-6. Open `https://…onrender.com/health/ready` → `database: ok`.
-
-Updating later: `git push` → Render redeploys automatically (Dashboard → Events shows progress,
-**Logs** shows errors).
+Full steps: **docs/RAILWAY.md**. Short version: Railway → New Project → Deploy from GitHub repo →
+pick `whatsapp-task-bot`, add every line of your `.env.test` as a Variable, generate a public
+domain, open `https://<your-domain>/health/ready` → `database: ok`.
+`railway.json` in the repo already sets the start command, the `/health` health check and the
+restart policy. Updating later: `git push` → Railway redeploys automatically.
 
 ---
 
@@ -88,9 +78,9 @@ Updating later: `git push` → Render redeploys automatically (Dashboard → Eve
 
 1. https://developers.facebook.com/apps → your app → **WhatsApp → Configuration**.
 2. **Webhook → Edit**:
-   - Callback URL: `https://…onrender.com/webhook`
+   - Callback URL: `https://<your-railway-domain>/webhook`
    - Verify token: the exact `META_VERIFY_TOKEN` value
-   - **Verify and save** (Render must be awake: open `/health` first if it slept).
+   - **Verify and save** (open `/health` first to confirm the app is live).
 3. **Webhook fields → Manage → subscribe `messages`** (covers incoming messages AND delivery
    statuses sent/delivered/read/failed).
 4. If no events arrive later, subscribe the app to the WhatsApp Business Account once:
@@ -102,7 +92,7 @@ Updating later: `git push` → Render redeploys automatically (Dashboard → Eve
    test create a System User token: **Business Settings → Users → System users → Add** (Admin) →
    **Assign assets**: your app + WhatsApp account (full control) → **Generate token** → select the
    app → permissions `whatsapp_business_messaging`, `whatsapp_business_management` → expiry
-   **Never**. Put it in Render → `WHATSAPP_ACCESS_TOKEN` → **Save** (Render restarts).
+   **Never**. Put it in Railway → service → Variables → `WHATSAPP_ACCESS_TOKEN` (Railway redeploys).
 
 ---
 
@@ -122,8 +112,8 @@ automatically), or set `TEMPLATE_MODE=never` temporarily.
 
 ## 7. Scheduler: Supabase Vault + pg_cron
 
-1. Generate `CRON_SECRET` (already in Render). In Supabase **SQL Editor**, open
-   `sql/vault_secrets.sql`, replace the URL with your Render URL and the secret with `CRON_SECRET`,
+1. Generate `CRON_SECRET` (already in Railway). In Supabase **SQL Editor**, open
+   `sql/vault_secrets.sql`, replace the URL with your Railway URL and the secret with `CRON_SECRET`,
    **Run**, then close the tab **without saving**.
 2. Run `sql/006_cron.sql`.
 3. Check after 5–10 minutes:

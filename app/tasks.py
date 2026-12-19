@@ -61,14 +61,33 @@ class InboundService:
         if not rec.get("is_new"):
             log.info("Duplicate webhook for %s ignored", inbound.wa_message_id)
             return
-        msg_id, sender = rec["id"], rec.get("sender")
+        await self._process(rec["id"], inbound, rec.get("sender"))
 
+    async def _process(self, msg_id: str, inbound: Inbound, sender: dict | None) -> None:
         try:
             status, task_id = await self._route(inbound, sender)
             await self.repo.mark_processed(msg_id, status, None, task_id)
         except Exception as exc:
             await self.repo.mark_processed(msg_id, "failed", f"{type(exc).__name__}: {exc}")
             raise
+
+    async def recover_stuck(self) -> int:
+        """Re-process inbound messages that were saved but never finished (restart / crash)."""
+        rows = await self.repo.claim_stuck_messages(min_age_seconds=self.s.recovery_min_age_seconds,
+                                                    limit=self.s.recovery_batch_size)
+        directory = {e["whatsapp_number"]: e for e in await self.repo.get_directory()} if rows else {}
+        done = 0
+        for row in rows:
+            try:
+                inbound = Inbound.from_webhook(row["raw"] or {})
+                inbound.from_number = normalize_number(inbound.from_number, self.s.default_country_code)
+                await self._process(row["id"], inbound, directory.get(inbound.from_number))
+                done += 1
+            except Exception:
+                log.exception("Recovery failed for message %s", row.get("id"))
+        if rows:
+            log.info("Recovered %d of %d stuck inbound messages", done, len(rows))
+        return done
 
     async def _route(self, inbound: Inbound, sender: dict | None) -> tuple[str, str | None]:
         if not sender or not sender.get("is_active"):
@@ -77,8 +96,17 @@ class InboundService:
                                          {"from": inbound.from_number, "wa_message_id": inbound.wa_message_id})
             return "ignored", None
 
-        if inbound.group_id and not self.s.groups_enabled:
-            return "ignored", None
+        if inbound.group_id:
+            if not self.s.groups_enabled:
+                return "ignored", None
+            cfg = await self.repo.get_group_config(inbound.group_id)
+            if not cfg or not cfg.get("tasks_enabled"):
+                # Not an authorized task group (e.g. a restaurant group): never run the task workflow.
+                await self.repo.log_activity(None, "group_rejected_not_authorized", sender["id"],
+                                             {"group_id": inbound.group_id, "wa_message_id": inbound.wa_message_id,
+                                              "known_group": bool(cfg)})
+                log.info("Message from non-authorized group %s ignored", inbound.group_id)
+                return "ignored", None
 
         completion = parse_completion(inbound)
         if completion is not None:

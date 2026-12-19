@@ -22,18 +22,19 @@
 
 ## 2. Hosting decision
 
-**Python FastAPI on Render (free web service) + Supabase Postgres + Supabase pg_cron as scheduler.**
+**Python FastAPI on Railway + Supabase Postgres + Supabase pg_cron as scheduler.**
 
 - Python matches the team's skills and the existing local setup.
 - pg_cron (inside Supabase) calls `POST /trigger-reminders` every 5 minutes through pg_net. This
-  is the scheduler, it keeps the Render instance from spinning down (free services sleep after 15
-  idle minutes and need ~1 min to wake), and it keeps the Supabase free project active (pauses
-  after 7 days of low activity).
+  is the scheduler, and it keeps the Supabase free project active (pauses after 7 days of low
+  activity). Railway runs the service continuously, so it does not sleep.
+- Messages saved but never processed (for example after a restart) are re-processed by the same
+  5-minute run (`claim_stuck_messages`).
 - All atomic logic (claiming due reminders, completion, idempotency) runs in Postgres functions, so
   correctness does not depend on the web server.
-- Caveat: Render discourages artificially keeping free services awake. If Render objects or the
-  bot becomes business-critical, Render's paid instance ($7/month) removes spin-down. Not enabled
-  without approval.
+- Cost: Railway's free trial is limited (about 30 days or its credit). A service that must stay
+  online needs a paid Railway plan (Hobby, about $5 per month). Confirm current pricing at
+  https://docs.railway.com/pricing before relying on it.
 
 Rejected: Supabase Edge Functions (TypeScript; would discard the Python work), Cloudflare Workers
 (10 ms CPU on free), Railway / Fly.io / Koyeb (no usable free compute in 2026), GitHub Actions cron
@@ -78,7 +79,7 @@ later stages are not blocked.
 flowchart LR
   TL((Team Leader)) <--> META[Meta WhatsApp Cloud API]
   EMP((Employee)) <--> META
-  META -- "POST /webhook (X-Hub-Signature-256)" --> API["FastAPI on Render (free)<br/>200 immediately, work in background"]
+  META -- "POST /webhook (X-Hub-Signature-256)" --> API["FastAPI on Railway<br/>200 immediately, work in background"]
   API -- "Graph API /messages" --> META
   API -- "RPC (service key)" --> DB[("Supabase Postgres<br/>RLS on, service role only")]
   CRON[["pg_cron every 5 min"]] -- "pg_net POST /trigger-reminders<br/>X-Cron-Secret from Vault" --> API
@@ -105,7 +106,7 @@ Views: `v_pending_tasks` (age, next stage, IST times), `v_task_history`.
 | Utility templates (assignments + reminders) | 1,800 × ₹0.115 = ₹207 | 3,600 × ₹0.115 = ₹414 |
 | Service messages after 1,000 free | 940 × ₹0.115 = ₹108 | 1,750 × ₹0.115 = ₹201 |
 | **WhatsApp incl. 18% GST** | **≈ ₹372** | **≈ ₹726** |
-| Render free, Supabase free (2 projects), GitHub, pg_cron | ₹0 | ₹0 |
+| Railway (paid plan, about $5 per month), Supabase free (2 projects), GitHub, pg_cron | see Railway pricing | see Railway pricing |
 | Test phase (Meta test number) | ₹0 | ₹0 |
 
 `TEMPLATE_MODE=auto` sends free-form inside open windows, which uses the free 1,000 service messages

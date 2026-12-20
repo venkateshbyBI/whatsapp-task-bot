@@ -27,15 +27,16 @@ TEMPLATES: dict[str, TemplateDef] = {
         example=("Ravi", "Arun", "Create beta report", "T-0142"),
     ),
     "reminder": TemplateDef(
-        name="task_reminder_v1",
-        body=("Reminder {{1}}: Your task is still pending. Please complete: {{2}} ({{3}}).\n\n"
-              "Reply Done when completed."),
+        name="task_reminder_v2",
+        body=("Task update: the task assigned to you is still open. This is reminder {{1}}.\n\n"
+              "Task: {{2}}\nRef: {{3}}\n\nReply Done once it is completed."),
         example=("1", "Create beta report", "T-0142"),
     ),
     "final_reminder": TemplateDef(
-        name="task_final_reminder_v1",
-        body=("Final reminder: Your task is still pending. Please complete it immediately: {{1}} ({{2}}).\n\n"
-              "Reply Done when completed."),
+        name="task_final_reminder_v2",
+        body=("Task update: the task assigned to you is still open and is now overdue. "
+              "This is the final reminder.\n\n"
+              "Task: {{1}}\nRef: {{2}}\n\nReply Done once it is completed."),
         example=("Create beta report", "T-0142"),
     ),
     "escalation": TemplateDef(

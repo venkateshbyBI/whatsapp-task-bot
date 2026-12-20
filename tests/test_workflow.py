@@ -55,7 +55,7 @@ def test_04_to_07_reminders_and_escalation(client, graph):
     age(client, "T-0001", 61)
     run_scheduler(client)
     run_scheduler(client)                                                      # second run: no duplicate
-    assert [graph.text_of(m) for m in graph.to(RAVI)] == ["task_reminder_v1 1 | Create beta report | T-0001"]
+    assert [graph.text_of(m) for m in graph.to(RAVI)] == ["task_reminder_v2 1 | Create beta report | T-0001"]
     assert task_row("T-0001")[1] == 1
 
     age(client, "T-0001", 121)
@@ -63,8 +63,8 @@ def test_04_to_07_reminders_and_escalation(client, graph):
     age(client, "T-0001", 181)
     run_scheduler(client)
     texts = [graph.text_of(m) for m in graph.to(RAVI)]
-    assert texts[1] == "task_reminder_v1 2 | Create beta report | T-0001"
-    assert texts[2] == "task_final_reminder_v1 Create beta report | T-0001"
+    assert texts[1] == "task_reminder_v2 2 | Create beta report | T-0001"
+    assert texts[2] == "task_final_reminder_v2 Create beta report | T-0001"
     assert task_row("T-0001")[1] == 3 and len(texts) == 3
 
     age(client, "T-0001", 241)

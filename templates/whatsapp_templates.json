@@ -21,13 +21,13 @@
     ]
   },
   {
-    "name": "task_reminder_v1",
+    "name": "task_reminder_v2",
     "language": "en",
     "category": "UTILITY",
     "components": [
       {
         "type": "BODY",
-        "text": "Reminder {{1}}: Your task is still pending. Please complete: {{2}} ({{3}}).\n\nReply Done when completed.",
+        "text": "Task update: the task assigned to you is still open. This is reminder {{1}}.\n\nTask: {{2}}\nRef: {{3}}\n\nReply Done once it is completed.",
         "example": {
           "body_text": [
             [
@@ -41,13 +41,13 @@
     ]
   },
   {
-    "name": "task_final_reminder_v1",
+    "name": "task_final_reminder_v2",
     "language": "en",
     "category": "UTILITY",
     "components": [
       {
         "type": "BODY",
-        "text": "Final reminder: Your task is still pending. Please complete it immediately: {{1}} ({{2}}).\n\nReply Done when completed.",
+        "text": "Task update: the task assigned to you is still open and is now overdue. This is the final reminder.\n\nTask: {{1}}\nRef: {{2}}\n\nReply Done once it is completed.",
         "example": {
           "body_text": [
             [

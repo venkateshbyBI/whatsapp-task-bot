@@ -8,8 +8,8 @@ Source of truth: `app/messages.py`. JSON for submission: `templates/whatsapp_tem
 | Message | To | Free-form or template |
 |---|---|---|
 | Assignment | Employee | Template `task_assignment_v1`; free-form if the employee messaged in the last 24h |
-| Reminder 1 / 2 | Employee | Template `task_reminder_v1`; free-form inside the window |
-| Final reminder | Employee | Template `task_final_reminder_v1`; free-form inside the window |
+| Reminder 1 / 2 | Employee | Template `task_reminder_v2`; free-form inside the window |
+| Final reminder | Employee | Template `task_final_reminder_v2`; free-form inside the window |
 | Escalation | Team leader | Free-form if the TL messaged in the last 24h (usual: they created the task), else template `task_escalation_v1` |
 | TL task-created confirmation | Team leader | Free-form (reply to their message) |
 | Completion confirmation | Whoever sent Done | Free-form (reply) |
@@ -30,19 +30,25 @@ Reply Done when completed.
 ```
 Samples: `Ravi` · `Arun` · `Create beta report` · `T-0142`
 
-### task_reminder_v1
+### task_reminder_v2
 ```
-Reminder {{1}}: Your task is still pending. Please complete: {{2}} ({{3}}).
+Task update: the task assigned to you is still open. This is reminder {{1}}.
 
-Reply Done when completed.
+Task: {{2}}
+Ref: {{3}}
+
+Reply Done once it is completed.
 ```
 Samples: `1` · `Create beta report` · `T-0142`
 
-### task_final_reminder_v1
+### task_final_reminder_v2
 ```
-Final reminder: Your task is still pending. Please complete it immediately: {{1}} ({{2}}).
+Task update: the task assigned to you is still open and is now overdue. This is the final reminder.
 
-Reply Done when completed.
+Task: {{1}}
+Ref: {{2}}
+
+Reply Done once it is completed.
 ```
 Samples: `Create beta report` · `T-0142`
 

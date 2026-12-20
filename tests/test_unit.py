@@ -105,8 +105,8 @@ def test_build_notification_texts():
     task = {"short_ref": "T-0142", "task_text": "Create beta report", "created_at": "2026-12-03T04:45:00+00:00",
             "assignee": {"name": "Ravi"}, "assigner": {"name": "Arun"}}
     n = {"task": task}
-    assert "Reminder 1: Your task is still pending" in build_notification("reminder_1", n, "Asia/Kolkata").text
-    assert build_notification("reminder_3", n, "Asia/Kolkata").text.startswith("Final reminder")
+    assert "This is reminder 1." in build_notification("reminder_1", n, "Asia/Kolkata").text
+    assert "This is the final reminder." in build_notification("reminder_3", n, "Asia/Kolkata").text
     esc = build_notification("escalation", n, "Asia/Kolkata").text
     assert "Task Escalation Alert!" in esc and "03 Dec 2026, 10:15 AM IST" in esc
     assert build_notification("completion_ack", n, "Asia/Kolkata").text.startswith(

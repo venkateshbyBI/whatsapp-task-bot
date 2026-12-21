@@ -1,0 +1,76 @@
+import { StrictMode, useEffect, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { loadConfig } from "./api";
+import { AuthProvider, useAuth } from "./auth";
+import { setTimezone } from "./format";
+import { Layout } from "./components/Layout";
+import { ErrorBox, Spinner, ToastProvider } from "./components/ui";
+import { Dashboard } from "./pages/Dashboard";
+import { ForgotPassword, Login, ResetPassword } from "./pages/Login";
+import { Tasks } from "./pages/Tasks";
+import { TaskNew } from "./pages/TaskNew";
+import { TaskDetail } from "./pages/TaskDetail";
+import { Monitoring } from "./pages/Monitoring";
+import { Reports } from "./pages/Reports";
+import { Clients, Employees, Settings, Team } from "./pages/Admin";
+import "./styles.css";
+
+function Protected({ allow, children }: { allow?: boolean; children: JSX.Element }) {
+  const { me, loading } = useAuth();
+  const loc = useLocation();
+  if (loading) return <div className="center-page"><Spinner /></div>;
+  if (!me) return <Navigate to="/login" replace state={{ from: loc.pathname }} />;
+  if (allow === false) return <Navigate to="/" replace />;
+  return children;
+}
+
+function AppRoutes() {
+  const { me } = useAuth();
+  const p = me?.permissions;
+  return (
+    <Routes>
+      <Route path="/login" element={<Login />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
+      <Route element={<Protected><Layout /></Protected>}>
+        <Route index element={<Dashboard />} />
+        <Route path="tasks" element={<Tasks />} />
+        <Route path="tasks/new" element={<TaskNew />} />
+        <Route path="tasks/:id" element={<TaskDetail />} />
+        <Route path="monitoring" element={<Protected allow={p?.view_monitoring}><Monitoring /></Protected>} />
+        <Route path="reports" element={<Reports />} />
+        <Route path="team" element={<Protected allow={p?.view_team}><Team /></Protected>} />
+        <Route path="clients" element={<Protected allow={p?.manage_clients}><Clients /></Protected>} />
+        <Route path="employees" element={<Protected allow={p?.manage_employees}><Employees /></Protected>} />
+        <Route path="settings" element={<Protected allow={p?.view_settings}><Settings /></Protected>} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
+
+function Boot() {
+  const [state, setState] = useState<"loading" | "ready" | string>("loading");
+  useEffect(() => {
+    loadConfig().then((c) => {
+      setTimezone(c.timezone);
+      if (!c.supabase_url || !c.supabase_publishable_key) {
+        setState("Login isn't configured yet: add SUPABASE_PUBLISHABLE_KEY to the server's environment variables.");
+      } else setState("ready");
+    }).catch((e: Error) => setState(e.message));
+  }, []);
+  if (state === "loading") return <div className="center-page"><Spinner label="Starting…" /></div>;
+  if (state !== "ready") return <div className="center-page"><img src="/foresight-logo.png" alt="Foresight Consulting" className="auth-logo" /><ErrorBox error={state} onRetry={() => location.reload()} /></div>;
+  return (
+    <BrowserRouter>
+      <ToastProvider>
+        <AuthProvider>
+          <AppRoutes />
+        </AuthProvider>
+      </ToastProvider>
+    </BrowserRouter>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(<StrictMode><Boot /></StrictMode>);

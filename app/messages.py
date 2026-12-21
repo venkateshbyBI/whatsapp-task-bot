@@ -7,7 +7,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from app.timeutil import to_local_str
+from zoneinfo import ZoneInfo
+
+from app.timeutil import now_utc, parse_ts, to_local_str
 
 
 @dataclass(frozen=True)
@@ -21,10 +23,11 @@ class TemplateDef:
 
 TEMPLATES: dict[str, TemplateDef] = {
     "assignment": TemplateDef(
-        name="task_assignment_v1",
-        body=("Hi {{1}}, a new task has been assigned by {{2}}.\n\n"
-              "Task: {{3}}\nRef: {{4}}\n\nReply Done when completed."),
-        example=("Ravi", "Arun", "Create beta report", "T-0142"),
+        name="task_assignment_v2",
+        body=("Hi {{1}}, a new task has been assigned to you by {{2}}.\n\n"
+              "Client: {{3}}\nTask: {{4}}\nDue: {{5}}\nRef: {{6}}\n\n"
+              "Please complete the task before the deadline. Reply Done when it is completed."),
+        example=("Ravi", "Arun", "Seeds Lifestyle", "Create beta report", "21-12-2026 05:00 PM", "T-0142"),
     ),
     "reminder": TemplateDef(
         name="task_reminder_v2",
@@ -40,13 +43,17 @@ TEMPLATES: dict[str, TemplateDef] = {
         example=("Create beta report", "T-0142"),
     ),
     "escalation": TemplateDef(
-        name="task_escalation_v1",
-        body=("Task Escalation Alert! Task assigned to {{1}} has not been completed within 4 hours.\n\n"
-              "Task: {{2}} ({{3}})\nAssigned at: {{4}}\n\n"
-              "Please connect with {{5}} and resolve any issues."),
-        example=("Ravi", "Create beta report", "T-0142", "03 Dec 2026, 10:15 AM IST", "Ravi"),
+        name="task_escalation_v2",
+        body=("Hi {{1}}, the task assigned to {{2}} has not been completed within the expected time.\n\n"
+              "Client: {{3}}\nTask: {{4}}\nRef: {{5}}\nTask Status: {{6}}\nElapsed Time: {{7}}\n\n"
+              "Please connect with {{8}} and resolve any issues preventing completion."),
+        example=("Arun", "Ravi", "Seeds Lifestyle", "Create beta report", "T-0142", "In Progress", "4 hours",
+                 "Ravi"),
     ),
 }
+
+STATUS_LABELS = {"not_started": "Not Started", "in_progress": "In Progress", "overdue": "Overdue",
+                 "completed": "Completed", "cancelled": "Cancelled", "pending": "Pending"}
 
 
 def render(template: TemplateDef, params: list[str]) -> str:
@@ -64,28 +71,100 @@ class Outgoing:
     text: str
 
 
+def _title(task: dict) -> str:
+    return task.get("title") or task.get("task_text") or "-"
+
+
+def _client(task: dict) -> str | None:
+    return (task.get("client") or {}).get("name")
+
+
+def _due(task: dict, tz: str) -> tuple[str, str] | None:
+    due = parse_ts(task.get("due_at"))
+    if due is None:
+        return None
+    local = due.astimezone(ZoneInfo(tz))
+    return local.strftime("%d-%m-%Y"), local.strftime("%I:%M %p")
+
+
+def _elapsed(task: dict) -> str:
+    starts = [t for t in (parse_ts(task.get("start_at")), parse_ts(task.get("created_at"))) if t is not None]
+    if not starts:
+        return "-"
+    minutes = max(0, int((now_utc() - max(starts)).total_seconds() // 60))
+    h, m = divmod(minutes, 60)
+    hours = f"{h} hour" + ("" if h == 1 else "s")
+    return hours if m == 0 else f"{hours} {m} min"
+
+
+def assignment_text(task: dict, tz: str) -> str:
+    assignee, assigner = task["assignee"], task["assigner"]
+    lines = [f"Hi {assignee['name']},", "",
+             f"A new task has been assigned to you by {assigner['name']}.", ""]
+    if _client(task):
+        lines.append(f"Client: {_client(task)}")
+    lines.append(f"Task: {_title(task)}")
+    if task.get("description"):
+        lines.append(f"Details: {task['description']}")
+    due = _due(task, tz)
+    if due:
+        lines += [f"Due Date: {due[0]}", f"Due Time: {due[1]}"]
+    lines += [f"Ref: {task['short_ref']}", "",
+              "Please complete the task before the deadline. Reply Done when it is completed."]
+    return "\n".join(lines)
+
+
+def reminder_text(n: int, task: dict) -> str:
+    name, what, ref = task["assignee"]["name"], _title(task), task["short_ref"]
+    opening = {1: "Your task is still pending.",
+               2: "This is your second reminder.\n\nYour task is still pending. Please complete it.",
+               3: "This is your final reminder.\n\nYour task is still pending. Please complete it immediately."}[n]
+    closing = "Please complete it as soon as possible.\n\n" if n == 1 else ""
+    return (f"Hi {name},\n\n{opening}\n\nTask: {what}\nRef: {ref}\n\n"
+            f"{closing}Reply Done when it is completed.")
+
+
+def escalation_text(task: dict, recipient_name: str) -> str:
+    assignee = task["assignee"]["name"]
+    status = STATUS_LABELS.get(task.get("display_status") or task.get("progress") or "pending", "Pending")
+    lines = [f"Hi {recipient_name},", "",
+             f"Task assigned to {assignee} has not been completed within the expected time.", ""]
+    if _client(task):
+        lines.append(f"Client: {_client(task)}")
+    lines += [f"Task: {_title(task)}", f"Ref: {task['short_ref']}", f"Assigned To: {assignee}",
+              f"Task Status: {status}", f"Elapsed Time: {_elapsed(task)}", "",
+              f"Please connect with {assignee} and resolve any issues preventing completion."]
+    return "\n".join(lines)
+
+
 def build_notification(kind: str, notif: dict, tz: str) -> Outgoing:
     task = notif["task"]
     assignee, assigner = task["assignee"], task["assigner"]
-    ref, what = task["short_ref"], task["task_text"]
+    ref, what = task["short_ref"], _title(task)
+    recipient = notif.get("recipient") or {}
 
     if kind == "assignment":
         t = TEMPLATES["assignment"]
-        p = [assignee["name"], assigner["name"], what, ref]
-    elif kind in ("reminder_1", "reminder_2"):
-        t = TEMPLATES["reminder"]
-        p = [kind[-1], what, ref]
-    elif kind == "reminder_3":
-        t = TEMPLATES["final_reminder"]
-        p = [what, ref]
-    elif kind == "escalation":
+        due = _due(task, tz)
+        p = [assignee["name"], assigner["name"], _client(task) or "-", what,
+             f"{due[0]} {due[1]}" if due else "-", ref]
+        return Outgoing(t, p, assignment_text(task, tz))
+    if kind in ("reminder_1", "reminder_2", "reminder_3"):
+        n = int(kind[-1])
+        if n == 3:
+            t, p = TEMPLATES["final_reminder"], [what, ref]
+        else:
+            t, p = TEMPLATES["reminder"], [str(n), what, ref]
+        return Outgoing(t, p, reminder_text(n, task))
+    if kind == "escalation":
         t = TEMPLATES["escalation"]
-        p = [assignee["name"], what, ref, to_local_str(task["created_at"], tz), assignee["name"]]
-    elif kind == "completion_ack":
+        name = recipient.get("name") or assigner["name"]
+        status = STATUS_LABELS.get(task.get("display_status") or task.get("progress") or "pending", "Pending")
+        p = [name, assignee["name"], _client(task) or "-", what, ref, status, _elapsed(task), assignee["name"]]
+        return Outgoing(t, p, escalation_text(task, name))
+    if kind == "completion_ack":
         return Outgoing(None, [], completion_ack(ref, what))
-    else:
-        raise ValueError(f"unknown notification kind {kind}")
-    return Outgoing(t, p, render(t, p))
+    raise ValueError(f"unknown notification kind {kind}")
 
 
 # ---------------------------------------------------------------- free-form replies
@@ -128,6 +207,12 @@ def assign_help() -> str:
 
 def employee_help() -> str:
     return "Reply Done when your task is completed. If you have several tasks, reply Done T-0142 (the task Ref)."
+
+
+def create_in_web_app(url: str) -> str:
+    where = f" {url}" if url else ""
+    return ("Tasks are now created in the Foresight Consulting task app" + (f":{where}" if url else "") +
+            ".\n\nYou'll still get WhatsApp notifications and can reply Done to complete your own tasks.")
 
 
 def unauthorized_assign() -> str:

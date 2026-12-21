@@ -2,24 +2,28 @@
 
 Foresight Consulting Pvt Ltd · Meta WhatsApp Cloud API · Python FastAPI · Supabase Postgres · Railway
 
-A Team Leader assigns a task on WhatsApp → the employee is notified instantly → reminders at
-+1h, +2h, +3h → escalation to the Team Leader at +4h → the employee replies **Done** and
-everything stops. Fully automatic, idempotent and restart-safe.
+Tasks are created in the **Foresight Consulting Task Manager** web app (Admin, Manager, Team Leader,
+User). The assignee is notified on WhatsApp instantly → reminders at start +1h, +2h, +3h → escalation
+to the task creator at +4h → the assignee marks it completed (in the app, or by replying **Done** on
+WhatsApp) and everything stops. Fully automatic, idempotent and restart-safe.
+
+**Web app setup, roles and API: [docs/WEB_APP.md](docs/WEB_APP.md).**
 
 ```
-TL: TASK @Ravi Create beta report
-Bot → Ravi: Hi Ravi, a new task has been assigned by Arun. Task: Create beta report. Ref: T-0001 …
-Bot → Ravi (+1h, +2h): Reminder 1/2: Your task is still pending …
-Bot → Ravi (+3h): Final reminder …
-Bot → Arun (+4h): Task Escalation Alert! …
-Ravi: Done   →   Bot: Task completed successfully. Thank you!
+Admin Arun (web app): Client Seeds Lifestyle · Create Beta Report · Ravi · due 21-12-2026 05:00 PM
+Bot → Ravi: Hi Ravi, A new task has been assigned to you by Arun. Client: … Due Date: … Ref: T-0001
+Bot → Ravi (+1h / +2h / +3h): Your task is still pending … second reminder … final reminder
+Bot → Arun (+4h): Task assigned to Ravi has not been completed within the expected time …
+Ravi: marks it completed in the app, or replies Done → no more messages
 ```
 
 ## Project layout
 
 ```
 app/
-  main.py        FastAPI routes: /webhook, /trigger-reminders, /health, /admin/* (test only)
+  main.py        FastAPI routes: /webhook, /trigger-reminders, /health, /admin/* (test only), web app
+  web.py         web app REST API (/api/...): tasks, clients, employees, dashboard, reports
+  auth.py        Supabase Auth login check + Admin login creation
   config.py      settings, APP_ENV=test|production, production guards
   db.py          all database calls (Postgres functions via Supabase RPC)
   whatsapp.py    Meta Graph API client + webhook signature check
@@ -29,7 +33,8 @@ app/
   notifier.py    send one notification: re-check → template or free-form → record → retry
   scheduler.py   the 5-minute run: claim due stages, deliver
   timeutil.py    UTC storage, IST display
-sql/             001–007 migrations (007 = authorized groups + message recovery), seed_test.sql, seed_production.sql, vault_secrets.sql
+sql/             001–008 migrations (008 = web task management), setup_foresight_team.sql, seed_*.sql, vault_secrets.sql
+web/             React web app (src/), built output in web/dist (served by FastAPI)
 tests/           unit tests + full workflow tests against real Postgres (Meta mocked)
 templates/       whatsapp_templates.json (submit to Meta)
 postman/         collection: webhook (auto-signed), scheduler, admin tools

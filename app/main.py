@@ -4,15 +4,18 @@ from __future__ import annotations
 import hmac
 import logging
 import os
+import pathlib
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Callable
 
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Query, Request
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from app import __version__
+from app.auth import AuthProvider, SupabaseAuth
 from app.config import Settings, get_settings
 from app.db import Repository, SupabaseRpc
 from app.notifier import Notifier
@@ -20,9 +23,14 @@ from app.parser import Inbound
 from app.scheduler import Scheduler
 from app.tasks import InboundService
 from app.timeutil import now_utc
+from app.web import build_router
 from app.whatsapp import WhatsAppClient, verify_signature
 
 log = logging.getLogger("main")
+
+WEB_DIST = pathlib.Path(__file__).resolve().parents[1] / "web" / "dist"
+# Never answered with the web app shell (e.g. /docs must stay 404 in production).
+BACKEND_ONLY = {"docs", "redoc", "openapi.json", "webhook", "trigger-reminders", "admin", "health", "api"}
 
 
 class SimulateAge(BaseModel):
@@ -43,16 +51,18 @@ class Container:
     notifier: Notifier
     inbound: InboundService
     scheduler: Scheduler
+    auth: AuthProvider
 
 
 def build_container(settings: Settings | None = None, repo: Repository | None = None,
-                    wa: WhatsAppClient | None = None) -> Container:
+                    wa: WhatsAppClient | None = None, auth: AuthProvider | None = None) -> Container:
     s = settings or get_settings()
     repo = repo or Repository(SupabaseRpc(s.supabase_url, s.supabase_service_key.get_secret_value()))
     wa = wa or WhatsAppClient(s)
     notifier = Notifier(repo, wa, s)
     inbound = InboundService(repo, wa, notifier, s)
-    return Container(s, repo, wa, notifier, inbound, Scheduler(repo, notifier, s, inbound))
+    auth = auth or SupabaseAuth(s.supabase_url, s.supabase_service_key.get_secret_value(), s.auth_cache_seconds)
+    return Container(s, repo, wa, notifier, inbound, Scheduler(repo, notifier, s, inbound), auth)
 
 
 def create_app(container_factory: Callable[[], Container] = build_container) -> FastAPI:
@@ -77,8 +87,8 @@ def create_app(container_factory: Callable[[], Container] = build_container) -> 
         return request.app.state.container
 
     # ------------------------------------------------------------ health
-    @app.get("/")
-    async def root(ct: Container = Depends(c)):
+    @app.get("/api/info")
+    async def info(ct: Container = Depends(c)):
         return {"service": "whatsapp-task-bot", "version": __version__, "env": ct.settings.app_env}
 
     @app.get("/health")
@@ -156,6 +166,35 @@ def create_app(container_factory: Callable[[], Container] = build_container) -> 
                "timestamp": str(int(now_utc().timestamp())), "type": "text", "text": {"body": body.text}}
         await ct.inbound.handle_message(Inbound.from_webhook(msg))
         return {"status": "processed", "wa_message_id": msg["id"]}
+
+    # ------------------------------------------------------------ web app (API + built frontend)
+    app.include_router(build_router())
+
+    @app.api_route("/api/{rest:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"], include_in_schema=False)
+    async def api_not_found(rest: str):
+        return JSONResponse({"detail": {"code": "not_found", "message": "Unknown API route."}}, status_code=404)
+
+    index = WEB_DIST / "index.html"
+    if (WEB_DIST / "assets").is_dir():
+        app.mount("/assets", StaticFiles(directory=WEB_DIST / "assets"), name="assets")
+
+    @app.get("/", include_in_schema=False)
+    async def root(ct: Container = Depends(c)):
+        if index.is_file():
+            return FileResponse(index, headers={"Cache-Control": "no-cache"})
+        return {"service": "whatsapp-task-bot", "version": __version__, "env": ct.settings.app_env}
+
+    @app.get("/{path:path}", include_in_schema=False)
+    async def spa(path: str):
+        """Any other page (e.g. /tasks/123) is a web-app route: serve the app shell."""
+        if path.split("/", 1)[0] in BACKEND_ONLY:
+            raise HTTPException(404, detail="not found")
+        file = (WEB_DIST / path).resolve()
+        if file.is_file() and WEB_DIST.resolve() in file.parents:
+            return FileResponse(file)
+        if index.is_file():
+            return FileResponse(index, headers={"Cache-Control": "no-cache"})
+        raise HTTPException(404, detail="not found")
 
     return app
 

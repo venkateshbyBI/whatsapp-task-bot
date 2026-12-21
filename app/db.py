@@ -44,7 +44,7 @@ def _clean(params: dict[str, Any]) -> dict[str, Any]:
     for k, v in params.items():
         if isinstance(v, datetime):
             v = iso(v)
-        elif isinstance(v, (dict, list)) and k in ("p_raw", "p_metadata"):
+        elif isinstance(v, (dict, list)) and k in ("p_raw", "p_metadata", "p_data", "p_filters"):
             v = json.loads(json.dumps(v, default=str))
         out[k] = v
     return out
@@ -141,3 +141,61 @@ class Repository:
 
     async def pending_overview(self) -> list[dict]:
         return await self._call("get_pending_overview") or []
+
+    # ================================================================ web app
+    async def web_resolve_user(self, auth_user_id: str, email: str | None) -> dict | None:
+        return await self._call("web_resolve_user", p_auth_user_id=auth_user_id, p_email=email)
+
+    async def web_list_employees(self, actor: str, include_inactive: bool = False) -> list[dict]:
+        return await self._call("web_list_employees", p_actor=actor, p_include_inactive=include_inactive) or []
+
+    async def web_assignable(self, actor: str) -> list[dict]:
+        return await self._call("web_assignable", p_actor=actor) or []
+
+    async def web_upsert_employee(self, actor: str, data: dict) -> dict:
+        return await self._call("web_upsert_employee", p_actor=actor, p_data=data)
+
+    async def web_link_auth(self, actor: str, employee_id: str, auth_user_id: str) -> dict:
+        return await self._call("web_link_auth", p_actor=actor, p_employee=employee_id, p_auth_user_id=auth_user_id)
+
+    async def web_list_clients(self, actor: str, include_inactive: bool = False) -> list[dict]:
+        return await self._call("web_list_clients", p_actor=actor, p_include_inactive=include_inactive) or []
+
+    async def web_upsert_client(self, actor: str, data: dict) -> dict:
+        return await self._call("web_upsert_client", p_actor=actor, p_data=data)
+
+    async def web_create_task(self, actor: str, *, assignee_id: str, client_id: str, title: str,
+                              description: str | None, start_at: datetime | None, due_at: datetime,
+                              priority: str, request_id: str | None) -> dict:
+        return await self._call("web_create_task", p_actor=actor, p_assignee=assignee_id, p_client=client_id,
+                                p_title=title, p_description=description, p_start=start_at, p_due=due_at,
+                                p_priority=priority, p_request_id=request_id)
+
+    async def web_set_progress(self, actor: str, task_id: str, progress: str) -> dict:
+        return await self._call("web_set_progress", p_actor=actor, p_task_id=task_id, p_progress=progress)
+
+    async def web_cancel_task(self, actor: str, task_id: str, reason: str | None) -> dict:
+        return await self._call("web_cancel_task", p_actor=actor, p_task_id=task_id, p_reason=reason)
+
+    async def web_update_task(self, actor: str, task_id: str, data: dict) -> dict:
+        return await self._call("web_update_task", p_actor=actor, p_task_id=task_id, p_data=data)
+
+    async def web_list_tasks(self, actor: str, filters: dict, limit: int, offset: int) -> dict:
+        return await self._call("web_list_tasks", p_actor=actor, p_filters=filters, p_limit=limit, p_offset=offset)
+
+    async def web_get_task(self, actor: str, task_id: str) -> dict | None:
+        return await self._call("web_get_task", p_actor=actor, p_task_id=task_id)
+
+    async def web_dashboard(self, actor: str, filters: dict) -> dict:
+        return await self._call("web_dashboard", p_actor=actor, p_filters=filters)
+
+    async def web_report(self, actor: str, group: str, filters: dict, tz: str) -> list[dict]:
+        return await self._call("web_report", p_actor=actor, p_group=group, p_filters=filters, p_tz=tz) or []
+
+    async def web_list_notifications(self, actor: str, filters: dict, limit: int, offset: int) -> dict:
+        return await self._call("web_list_notifications", p_actor=actor, p_filters=filters,
+                                p_limit=limit, p_offset=offset)
+
+    async def web_settings(self) -> dict:
+        return await self._call("web_settings") or {}
+

@@ -1,18 +1,20 @@
 [
   {
-    "name": "task_assignment_v1",
+    "name": "task_assignment_v2",
     "language": "en",
     "category": "UTILITY",
     "components": [
       {
         "type": "BODY",
-        "text": "Hi {{1}}, a new task has been assigned by {{2}}.\n\nTask: {{3}}\nRef: {{4}}\n\nReply Done when completed.",
+        "text": "Hi {{1}}, a new task has been assigned to you by {{2}}.\n\nClient: {{3}}\nTask: {{4}}\nDue: {{5}}\nRef: {{6}}\n\nPlease complete the task before the deadline. Reply Done when it is completed.",
         "example": {
           "body_text": [
             [
               "Ravi",
               "Arun",
+              "Seeds Lifestyle",
               "Create beta report",
+              "21-12-2026 05:00 PM",
               "T-0142"
             ]
           ]
@@ -60,20 +62,23 @@
     ]
   },
   {
-    "name": "task_escalation_v1",
+    "name": "task_escalation_v2",
     "language": "en",
     "category": "UTILITY",
     "components": [
       {
         "type": "BODY",
-        "text": "Task Escalation Alert! Task assigned to {{1}} has not been completed within 4 hours.\n\nTask: {{2}} ({{3}})\nAssigned at: {{4}}\n\nPlease connect with {{5}} and resolve any issues.",
+        "text": "Hi {{1}}, the task assigned to {{2}} has not been completed within the expected time.\n\nClient: {{3}}\nTask: {{4}}\nRef: {{5}}\nTask Status: {{6}}\nElapsed Time: {{7}}\n\nPlease connect with {{8}} and resolve any issues preventing completion.",
         "example": {
           "body_text": [
             [
+              "Arun",
               "Ravi",
+              "Seeds Lifestyle",
               "Create beta report",
               "T-0142",
-              "03 Dec 2026, 10:15 AM IST",
+              "In Progress",
+              "4 hours",
               "Ravi"
             ]
           ]

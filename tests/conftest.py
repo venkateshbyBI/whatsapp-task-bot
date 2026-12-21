@@ -21,7 +21,8 @@ import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DB_URL = os.getenv("TEST_DATABASE_URL", "")
-MIGRATIONS = ["002_schema.sql", "003_functions.sql", "004_views.sql", "005_security.sql", "007_groups_and_recovery.sql", "seed_test.sql"]
+MIGRATIONS = ["002_schema.sql", "003_functions.sql", "004_views.sql", "005_security.sql",
+              "007_groups_and_recovery.sql", "008_task_management.sql", "seed_test.sql"]
 
 ARUN, ADMIN, RAVI, PRIYA, KARTHIK = ("919800000001", "919800000002", "919800000003",
                                      "919800000004", "919800000005")
@@ -41,6 +42,7 @@ def make_settings(**overrides):
         supabase_service_key="unused", cron_secret=CRON, admin_token=ADMIN_TOKEN,
         test_allowed_recipients=",".join([ARUN, ADMIN, RAVI, PRIYA, KARTHIK]),
         retry_base_seconds=0, window_safety_minutes=30,
+        whatsapp_task_creation=True,       # the original WhatsApp-message tests create tasks this way
     )
     base.update(overrides)
     return Settings(_env_file=None, **base)
@@ -84,6 +86,8 @@ def database():
             if not exists (select from pg_roles where rolname='authenticated') then create role authenticated nologin; end if;
             if not exists (select from pg_roles where rolname='service_role') then create role service_role nologin bypassrls; end if;
             end $$;""")
+        # Supabase provides auth.uid(); a local stand-in reads the same request setting.
+        conn.execute((ROOT / "tests" / "auth_stub.sql").read_text())
         for f in MIGRATIONS:
             conn.execute((ROOT / "sql" / f).read_text())
     return DB_URL
@@ -91,7 +95,14 @@ def database():
 @pytest.fixture
 def clean_db(database):
     sql("truncate public.task_activity_logs, public.whatsapp_messages, public.task_notifications, "
-        "public.tasks, public.authorized_groups restart identity cascade")
+        "public.tasks, public.authorized_groups, public.clients restart identity cascade")
+    sql("delete from public.employees where whatsapp_number not in (%s, %s, %s, %s, %s)",
+        ARUN, ADMIN, RAVI, PRIYA, KARTHIK)
+    sql("update public.employees set email = null, auth_user_id = null, is_active = true")
+    sql("update public.employees set role = 'team_leader', team_leader_id = null where whatsapp_number = %s", ARUN)
+    sql("update public.employees set role = 'admin', team_leader_id = null where whatsapp_number = %s", ADMIN)
+    sql("update public.employees set role = 'employee', team_leader_id = (select id from public.employees "
+        "where whatsapp_number = %s) where whatsapp_number in (%s, %s, %s)", ARUN, RAVI, PRIYA, KARTHIK)
     sql("alter sequence public.task_short_ref_seq restart with 1")
     sql("update public.employees set last_inbound_at = null")
     sql("update public.app_settings set value = 'test' where key = 'environment'")
@@ -139,8 +150,42 @@ def graph():
     return FakeGraph()
 
 
+class FakeAuth:
+    """Stands in for Supabase Auth: token 'tok:<email>' logs in as that email."""
+
+    def __init__(self):
+        self.logins: dict[str, str] = {}          # email -> auth user id
+        self.passwords: dict[str, str] = {}
+
+    def uid(self, email: str) -> str:
+        import uuid
+        return self.logins.setdefault(email.lower(), str(uuid.uuid5(uuid.NAMESPACE_URL, email.lower())))
+
+    async def verify(self, token: str):
+        from app.auth import AuthUser
+        if not token.startswith("tok:"):
+            return None
+        email = token[4:]
+        return AuthUser(id=self.uid(email), email=email)
+
+    async def create_login(self, email: str, password: str) -> str:
+        self.passwords[email.lower()] = password
+        return self.uid(email)
+
+    async def set_password(self, auth_user_id: str, password: str) -> None:
+        pass
+
+    async def find_login(self, email: str):
+        return self.logins.get(email.lower())
+
+
 @pytest.fixture
-def make_client(clean_db, graph):
+def fake_auth():
+    return FakeAuth()
+
+
+@pytest.fixture
+def make_client(clean_db, graph, fake_auth):
     from fastapi.testclient import TestClient
     from app.db import Repository
     from app.main import build_container, create_app
@@ -152,7 +197,7 @@ def make_client(clean_db, graph):
         settings = make_settings(**overrides)
         http = httpx.AsyncClient(transport=httpx.MockTransport(graph.handler))
         repo = Repository(PsycopgRpc(clean_db))
-        app = create_app(lambda: build_container(settings, repo, WhatsAppClient(settings, http)))
+        app = create_app(lambda: build_container(settings, repo, WhatsAppClient(settings, http), fake_auth))
         client = TestClient(app)
         client.__enter__()
         clients.append(client)

@@ -14,7 +14,7 @@ from app.whatsapp import WhatsAppClient, mask
 
 log = logging.getLogger("tasks")
 
-LEADER_ROLES = {"team_leader", "admin"}
+LEADER_ROLES = {"team_leader", "manager", "admin"}
 
 
 class InboundService:
@@ -114,6 +114,12 @@ class InboundService:
             return "processed", task_id
 
         is_leader = sender["role"] in LEADER_ROLES
+        if inbound.msg_type == "text" and is_leader and not self.s.whatsapp_task_creation:
+            # Tasks are created in the web app now; point leaders there instead of parsing the message.
+            if looks_like_assignment_attempt(inbound.text) or inbound.text.lower() == "help":
+                await self._reply(inbound, M.create_in_web_app(self.s.public_app_url))
+                return "processed", None
+            return "ignored", None
         if inbound.msg_type == "text" and is_leader:
             parser = self.group_parser if inbound.group_id else self.direct_parser
             assignment = parser.parse_assignment(inbound, await self.repo.get_directory())

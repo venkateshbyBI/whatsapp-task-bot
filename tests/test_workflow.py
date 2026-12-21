@@ -39,7 +39,7 @@ def test_01_02_03_tl_creates_task_instant_notification_saved(client, graph):
 
     to_ravi = graph.to(RAVI)
     assert len(to_ravi) == 1 and to_ravi[0]["type"] == "template"            # Ravi's window is closed
-    assert graph.text_of(to_ravi[0]) == "task_assignment_v1 Ravi | Arun | Create beta report | T-0001"
+    assert graph.text_of(to_ravi[0]) == "task_assignment_v2 Ravi | Arun | - | Create beta report | - | T-0001"
     assert notif_status("T-0001", "assignment") == "sent"
     conf = graph.to(ARUN)
     assert len(conf) == 1 and conf[0]["type"] == "text" and "T-0001 → Ravi" in conf[0]["text"]["body"]
@@ -73,8 +73,9 @@ def test_04_to_07_reminders_and_escalation(client, graph):
     to_arun = graph.to(ARUN)
     assert len(to_arun) == 1 and to_arun[0]["type"] == "text"                # Arun messaged < 24h ago
     body = to_arun[0]["text"]["body"]
-    assert body.startswith("Task Escalation Alert! Task assigned to Ravi has not been completed within 4 hours.")
-    assert "Create beta report (T-0001)" in body and "IST" in body and "connect with Ravi" in body
+    assert body.startswith("Hi Arun,\n\nTask assigned to Ravi has not been completed within the expected time.")
+    assert "Task: Create beta report" in body and "Ref: T-0001" in body and "Elapsed Time: 4 hours" in body
+    assert "Task Status: Not Started" in body and "connect with Ravi" in body
     assert task_row("T-0001")[2] is not None and len(graph.to(RAVI)) == 3
 
 
@@ -251,7 +252,7 @@ def test_reminders_use_free_form_inside_window(client, graph):
     age(client, "T-0001", 61)
     run_scheduler(client)
     last = graph.to(RAVI)[-1]
-    assert last["type"] == "text" and last["text"]["body"].startswith("Reminder 1: Your task is still pending.")
+    assert last["type"] == "text" and last["text"]["body"].startswith("Hi Ravi,\n\nYour task is still pending.")
 
 
 def test_test_allowlist_blocks_other_numbers(make_client, graph):

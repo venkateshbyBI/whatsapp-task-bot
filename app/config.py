@@ -33,6 +33,13 @@ class Settings(BaseSettings):
     # ---- Supabase
     supabase_url: str
     supabase_service_key: SecretStr          # service_role key or sb_secret_... key (server only)
+    # Publishable (anon) key: safe in the browser, used ONLY for login / forgot password in the web app.
+    supabase_publishable_key: str = ""
+
+    # ---- Web app
+    public_app_url: str = ""                 # e.g. https://whatsapp-task-bot-production-xxxx.up.railway.app
+    org_name: str = "Foresight Consulting"
+    auth_cache_seconds: int = 60             # how long a verified login token is trusted before re-checking
 
     # ---- Endpoint protection
     cron_secret: SecretStr = Field(..., min_length=24)
@@ -59,6 +66,8 @@ class Settings(BaseSettings):
 
     # ---- Behaviour
     tl_confirmation: bool = True
+    # Tasks are created in the web app. true = leaders can still create tasks by WhatsApp message.
+    whatsapp_task_creation: bool = False
     groups_enabled: bool = False             # enable only with an Official Business Account
     default_country_code: str = "91"
     timezone: str = "Asia/Kolkata"

@@ -105,11 +105,29 @@ def test_build_notification_texts():
     task = {"short_ref": "T-0142", "task_text": "Create beta report", "created_at": "2026-12-03T04:45:00+00:00",
             "assignee": {"name": "Ravi"}, "assigner": {"name": "Arun"}}
     n = {"task": task}
-    assert "This is reminder 1." in build_notification("reminder_1", n, "Asia/Kolkata").text
-    assert "This is the final reminder." in build_notification("reminder_3", n, "Asia/Kolkata").text
-    esc = build_notification("escalation", n, "Asia/Kolkata").text
-    assert "Task Escalation Alert!" in esc and "03 Dec 2026, 10:15 AM IST" in esc
-    assert build_notification("completion_ack", n, "Asia/Kolkata").text.startswith(
+    r1 = build_notification("reminder_1", n, "Asia/Kolkata")
+    assert r1.text.startswith("Hi Ravi,\n\nYour task is still pending.") and r1.params[0] == "1"
+    assert "This is your second reminder." in build_notification("reminder_2", n, "Asia/Kolkata").text
+    r3 = build_notification("reminder_3", n, "Asia/Kolkata")
+    assert "This is your final reminder." in r3.text and "immediately" in r3.text
+    assert r3.template.name == "task_final_reminder_v2"
+    esc = build_notification("escalation", n, "Asia/Kolkata")
+    assert esc.text.startswith("Hi Arun,\n\nTask assigned to Ravi has not been completed within the expected time.")
+    assert esc.params[0] == "Arun" and esc.params[1] == "Ravi"
+
+
+def test_build_notification_web_task_fields():
+    task = {"short_ref": "T-0007", "title": "Create Beta Report", "task_text": "Create Beta Report",
+            "client": {"name": "Seeds Lifestyle"}, "due_at": "2026-12-21T11:30:00+00:00",
+            "created_at": "2026-12-21T04:00:00+00:00", "start_at": "2026-12-21T04:00:00+00:00",
+            "display_status": "in_progress", "assignee": {"name": "Ravi"}, "assigner": {"name": "Arun"}}
+    a = build_notification("assignment", {"task": task}, "Asia/Kolkata")
+    assert "A new task has been assigned to you by Arun." in a.text
+    assert "Client: Seeds Lifestyle" in a.text and "Due Date: 21-12-2026" in a.text and "Due Time: 05:00 PM" in a.text
+    assert a.params == ["Ravi", "Arun", "Seeds Lifestyle", "Create Beta Report", "21-12-2026 05:00 PM", "T-0007"]
+    e = build_notification("escalation", {"task": task, "recipient": {"name": "Arun"}}, "Asia/Kolkata")
+    assert "Client: Seeds Lifestyle" in e.text and "Task Status: In Progress" in e.text and "Assigned To: Ravi" in e.text
+    assert build_notification("completion_ack", {"task": task}, "Asia/Kolkata").text.startswith(
         "Task completed successfully. Thank you!")
 
 

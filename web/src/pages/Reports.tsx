@@ -1,7 +1,7 @@
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { api, Client, download, qs, ReportRow } from "../api";
 import { useMe } from "../auth";
-import { Empty, ErrorBox, PageHeader, Spinner, useLoad, useToast } from "../components/ui";
+import { CountUp, Empty, ErrorBox, PageHeader, Spinner, useLoad, useToast } from "../components/ui";
 
 const GROUPS: [string, string][] = [
   ["client", "Client-wise"], ["employee", "Employee-wise"], ["manager", "Manager-wise"], ["team_leader", "TL-wise"],
@@ -63,11 +63,11 @@ export function Reports() {
       ) : (
         <>
           <div className="kpis kpis-sm">
-            <div className="kpi kpi-blue"><span className="kpi-label">Tasks</span><span className="kpi-value">{additive ? sum("total") : "—"}</span></div>
-            <div className="kpi kpi-green"><span className="kpi-label">Completed</span><span className="kpi-value">{additive ? sum("completed") : "—"}</span></div>
-            <div className="kpi kpi-red"><span className="kpi-label">Overdue now</span><span className="kpi-value">{additive ? sum("overdue") : "—"}</span></div>
-            <div className="kpi kpi-orange"><span className="kpi-label">Reminders</span><span className="kpi-value">{additive ? sum("reminders_sent") : "—"}</span></div>
-            <div className="kpi kpi-red"><span className="kpi-label">Escalations</span><span className="kpi-value">{additive ? sum("escalations_sent") : "—"}</span></div>
+            <div className="kpi kpi-blue"><span className="kpi-label">Tasks</span><span className="kpi-value">{additive ? <CountUp value={sum("total")} /> : "—"}</span></div>
+            <div className="kpi kpi-green"><span className="kpi-label">Completed</span><span className="kpi-value">{additive ? <CountUp value={sum("completed")} /> : "—"}</span></div>
+            <div className="kpi kpi-red"><span className="kpi-label">Overdue now</span><span className="kpi-value">{additive ? <CountUp value={sum("overdue")} /> : "—"}</span></div>
+            <div className="kpi kpi-orange"><span className="kpi-label">Reminders</span><span className="kpi-value">{additive ? <CountUp value={sum("reminders_sent")} /> : "—"}</span></div>
+            <div className="kpi kpi-red"><span className="kpi-label">Escalations</span><span className="kpi-value">{additive ? <CountUp value={sum("escalations_sent")} /> : "—"}</span></div>
           </div>
           {(group === "manager" || group === "team_leader") &&
             <p className="muted small">Each row counts the tasks of that person and everyone who reports to them, so a task can appear under both a TL and a Manager.</p>}

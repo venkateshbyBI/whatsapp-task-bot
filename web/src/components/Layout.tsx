@@ -93,7 +93,9 @@ export function Layout() {
           <span className="topbar-title">Foresight Consulting · Task Manager</span>
         </header>
         <main className="content">
-          <Outlet />
+          <div className="page-enter" key={loc.pathname}>
+            <Outlet />
+          </div>
         </main>
       </div>
       <div className="scrim" onClick={() => setOpen(false)} />

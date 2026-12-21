@@ -1,4 +1,4 @@
-import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { DisplayStatus, Priority } from "../api";
 import { PRIORITY_LABELS, STATUS_LABELS, priorityClass, statusClass } from "../format";
 
@@ -143,4 +143,55 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[]) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, tick]);
   return { data, error, loading, reload: () => setTick((t) => t + 1), setData };
+}
+
+// ---------------------------------------------------------------- interactive effects
+const reduceMotion = () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Tilts an element toward the pointer (3D) and moves a soft glare with it. */
+export function useTilt<T extends HTMLElement>(max = 8) {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || reduceMotion() || window.matchMedia("(hover: none)").matches) return;
+    const move = (e: PointerEvent) => {
+      const r = el.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+      el.style.setProperty("--rx", `${(0.5 - y) * max}deg`);
+      el.style.setProperty("--ry", `${(x - 0.5) * max}deg`);
+      el.style.setProperty("--gx", `${x * 100}%`);
+      el.style.setProperty("--gy", `${y * 100}%`);
+      el.classList.add("tilting");
+    };
+    const leave = () => {
+      el.style.setProperty("--rx", "0deg");
+      el.style.setProperty("--ry", "0deg");
+      el.classList.remove("tilting");
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerleave", leave);
+    return () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerleave", leave); };
+  }, [max]);
+  return ref;
+}
+
+/** Counts up to the value (or animates from the previous value) in ~0.7 s. */
+export function CountUp({ value }: { value: number }) {
+  const [shown, setShown] = useState(reduceMotion() ? value : 0);
+  const from = useRef(0);
+  useEffect(() => {
+    if (reduceMotion()) { setShown(value); return; }
+    const start = performance.now(), a = from.current, dur = 700;
+    let raf = 0;
+    const step = (now: number) => {
+      const k = Math.min(1, (now - start) / dur);
+      const eased = 1 - Math.pow(1 - k, 3);
+      setShown(Math.round(a + (value - a) * eased));
+      if (k < 1) raf = requestAnimationFrame(step);
+      else from.current = value;
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+  return <>{shown}</>;
 }

@@ -1,12 +1,23 @@
-import { FormEvent, ReactNode, useEffect, useState } from "react";
+import { FormEvent, lazy, ReactNode, Suspense, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { sb } from "../api";
 import { useAuth } from "../auth";
+import { useTilt } from "../components/ui";
+
+const Scene3D = lazy(() => import("../components/Scene3D"));
 
 export function AuthCard({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
+  const tilt = useTilt<HTMLDivElement>(6);
   return (
     <div className="auth-page">
-      <div className="auth-card">
+      <Suspense fallback={null}><Scene3D /></Suspense>
+      <div className="auth-intro">
+        <span className="auth-kicker">Foresight Consulting</span>
+        <h2>Every task assigned, reminded and closed.</h2>
+        <p>Create tasks, track deadlines and let WhatsApp reminders and escalations do the follow-up.</p>
+      </div>
+      <div className="auth-card tilt" ref={tilt}>
+        <span className="glare" aria-hidden />
         <img src="/foresight-logo.png" alt="Foresight Consulting" className="auth-logo" />
         <h1>{title}</h1>
         {subtitle && <p className="muted center">{subtitle}</p>}

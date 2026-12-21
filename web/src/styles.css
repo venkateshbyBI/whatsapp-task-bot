@@ -247,21 +247,70 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--ro
 .modal-body { padding: 18px; overflow-y: auto; }
 .modal-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 18px; border-top: 1px solid var(--line); }
 
-/* ------------------------------------------------------------ auth */
-.auth-page { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px;
-  background: linear-gradient(160deg, #fff 0%, #f3f6f9 55%, #eaf1f6 100%); border-bottom: 6px solid var(--red); }
-.auth-card { width: min(410px, 100%); background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 28px 30px 30px; box-shadow: 0 10px 40px rgba(9, 67, 104, .10); }
+/* ------------------------------------------------------------ auth (3D) */
+.auth-page { position: relative; min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) 440px; align-items: center;
+  gap: 40px; padding: 32px clamp(20px, 6vw, 96px); overflow: hidden; isolation: isolate;
+  background: radial-gradient(1200px 700px at 20% 15%, #0f5b8c 0%, transparent 60%),
+              radial-gradient(900px 600px at 85% 90%, rgba(240, 78, 35, .28) 0%, transparent 60%),
+              linear-gradient(160deg, #061a29 0%, #082d47 55%, #0a1f30 100%); }
+.auth-page::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: linear-gradient(90deg, var(--orange), var(--red)); z-index: 2; }
+.scene3d { position: absolute; inset: 0; z-index: -1; }
+.scene3d canvas { display: block; width: 100% !important; height: 100% !important; }
+.auth-intro { color: #fff; max-width: 520px; pointer-events: none; text-shadow: 0 2px 20px rgba(0, 0, 0, .35); animation: fadeUp .8s ease both; }
+.auth-kicker { display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: #ffb59f;
+  border: 1px solid rgba(255, 181, 159, .4); border-radius: 999px; padding: 6px 12px; margin-bottom: 18px; }
+.auth-intro h2 { font-size: clamp(28px, 3.4vw, 46px); line-height: 1.12; margin: 0 0 14px; font-weight: 750; letter-spacing: -.02em; }
+.auth-intro p { font-size: 16px; color: #c9dbe8; max-width: 440px; }
+.auth-card { position: relative; width: 100%; background: #fff; border: 1px solid rgba(255, 255, 255, .6); border-radius: 18px;
+  padding: 30px 32px 32px; box-shadow: 0 30px 80px rgba(0, 10, 20, .45), 0 0 0 1px rgba(255, 255, 255, .08);
+  backdrop-filter: blur(10px); animation: fadeUp .7s .1s ease both; }
 .auth-card h1 { text-align: center; font-size: 19px; margin: 4px 0 6px; color: var(--blue); }
 .auth-card .form { margin-top: 18px; }
-.auth-logo { display: block; width: 190px; margin: 0 auto 8px; }
-.auth-foot { margin-top: 18px; color: var(--muted); font-size: 12px; }
+.auth-logo { display: block; width: 180px; margin: 0 auto 8px; }
+.auth-foot { position: absolute; bottom: 16px; left: 0; right: 0; text-align: center; color: #9fb6c7; font-size: 12px; margin: 0; z-index: 1; }
 .center-page { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; }
+
+/* ------------------------------------------------------------ interactive effects */
+.tilt { transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transform-style: preserve-3d;
+  transition: transform .35s cubic-bezier(.2, .8, .2, 1), box-shadow .25s ease; will-change: transform; }
+.tilt.tilting { transition: transform .08s linear, box-shadow .25s ease; }
+.tilt .glare { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .25s;
+  background: radial-gradient(420px circle at var(--gx, 50%) var(--gy, 50%), rgba(255, 255, 255, .55), transparent 45%); mix-blend-mode: soft-light; }
+.tilt.tilting .glare { opacity: 1; }
+.kpi.tilt.tilting { box-shadow: 0 18px 40px rgba(9, 67, 104, .18); border-color: var(--blue-100); }
+.kpi .kpi-value { transform: translateZ(24px); }
+.rise { animation: fadeUp .5s ease both; }
+.page-enter { animation: pageIn .32s ease both; }
+.bar { animation: grow .8s cubic-bezier(.2, .8, .2, 1) both; transform-origin: left; }
+.card { transition: box-shadow .2s ease, transform .2s ease; }
+.mini-row { transition: background .15s ease, transform .15s ease; }
+.mini-row:hover { transform: translateX(3px); }
+.table tr.clickable td { transition: background .12s ease; }
+.btn { transition: background .15s ease, transform .12s ease, box-shadow .15s ease; }
+.btn:active:not(:disabled) { transform: scale(.97); }
+.btn-accent:hover { box-shadow: 0 6px 18px rgba(240, 78, 35, .35); }
+.nav-item { transition: background .15s ease, color .15s ease, transform .15s ease; }
+.nav-item:hover:not(.active) { transform: translateX(3px); }
+.brand-mark { transition: transform .5s cubic-bezier(.2, .8, .2, 1); }
+.brand:hover .brand-mark { transform: perspective(300px) rotateY(180deg) rotateY(180deg) scale(1.08); }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes pageIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-delay: 0ms !important; transition-duration: .001ms !important; }
+  .tilt { transform: none !important; }
+}
 
 /* ------------------------------------------------------------ responsive */
 @media (max-width: 1100px) {
   .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .kpis-sm { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .grid-detail { grid-template-columns: 1fr; }
+}
+@media (max-width: 960px) {
+  .auth-page { grid-template-columns: 1fr; justify-items: center; padding: 24px 16px 56px; }
+  .auth-intro { display: none; }
+  .auth-card { max-width: 420px; }
 }
 @media (max-width: 860px) {
   .sidebar { position: fixed; left: 0; top: 0; transform: translateX(-100%); transition: transform .2s ease; box-shadow: 0 0 30px rgba(0, 0, 0, .2); }

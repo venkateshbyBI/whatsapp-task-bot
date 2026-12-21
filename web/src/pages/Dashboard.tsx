@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api, Kpis, qs, ReportRow, TaskRow } from "../api";
 import { useMe } from "../auth";
 import { fmtDateTime, relative } from "../format";
-import { Empty, ErrorBox, PageHeader, PriorityBadge, Spinner, StatusBadge, useLoad } from "../components/ui";
+import { CountUp, Empty, ErrorBox, PageHeader, PriorityBadge, Spinner, StatusBadge, useLoad, useTilt } from "../components/ui";
 
 const TITLES: Record<string, [string, string]> = {
   admin: ["Organization overview", "Every task across Foresight Consulting."],
@@ -66,12 +66,8 @@ export function Dashboard() {
 
       {kpi.error ? <ErrorBox error={kpi.error} onRetry={kpi.reload} /> : (
         <div className="kpis">
-          {cards.map((c) => (
-            <button key={c.label} className={`kpi kpi-${c.tone}`} onClick={c.onClick}>
-              <span className="kpi-label">{c.label}</span>
-              <span className="kpi-value">{kpi.loading && !k ? "…" : (c.value ?? 0)}</span>
-              {c.hint && <span className="kpi-hint">{c.hint}</span>}
-            </button>
+          {cards.map((c, i) => (
+            <KpiCard key={c.label} {...c} index={i} loading={kpi.loading && !k} />
           ))}
         </div>
       )}
@@ -144,5 +140,19 @@ function TaskMiniList({ state, empty, showDue }: {
         </li>
       ))}
     </ul>
+  );
+}
+
+function KpiCard({ label, value, tone, hint, onClick, index, loading }: {
+  label: string; value: number | undefined; tone: string; hint?: string; onClick?: () => void; index: number; loading: boolean;
+}) {
+  const tilt = useTilt<HTMLButtonElement>(10);
+  return (
+    <button ref={tilt} className={`kpi kpi-${tone} tilt rise`} style={{ animationDelay: `${index * 45}ms` }} onClick={onClick}>
+      <span className="glare" aria-hidden />
+      <span className="kpi-label">{label}</span>
+      <span className="kpi-value">{loading ? "…" : <CountUp value={value ?? 0} />}</span>
+      {hint && <span className="kpi-hint">{hint}</span>}
+    </button>
   );
 }

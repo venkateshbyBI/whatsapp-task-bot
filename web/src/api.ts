@@ -24,7 +24,9 @@ export interface Me {
   email: string | null;
   whatsapp_number: string;
   designation: string | null;
+  must_change_password?: boolean;
   permissions: {
+    manage_logins?: boolean;
     manage_employees: boolean;
     manage_clients: boolean;
     view_settings: boolean;
@@ -83,6 +85,39 @@ export interface Client {
   is_active: boolean;
   open_tasks?: number;
   total_tasks?: number;
+  outlet_count?: number;
+  brand_count?: number;
+  swiggy_count?: number;
+  zomato_count?: number;
+  cities?: string[];
+  assigned_users?: string[];
+  created_by?: Ref | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface Outlet {
+  id: string;
+  client_id: string;
+  client_name: string;
+  brand_name: string;
+  swiggy_id: string | null;
+  zomato_id: string | null;
+  area: string | null;
+  city: string | null;
+  notes: string | null;
+  is_active: boolean;
+  assigned_to: Ref | null;
+  created_by: Ref | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface LoginAccount {
+  id: string; name: string; email: string | null; role: Role; role_label: string;
+  designation: string | null; is_active: boolean; has_login: boolean; login_created_at: string | null;
+  last_sign_in_at: string | null; email_confirmed: boolean; login_blocked: boolean; must_change_password: boolean;
+  last_password_reset_at: string | null; last_reset_email_at: string | null;
 }
 
 export interface Kpis {

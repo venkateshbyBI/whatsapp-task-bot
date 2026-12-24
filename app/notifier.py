@@ -27,6 +27,8 @@ class Notifier:
     def _use_template(self, kind: str, recipient: dict | None) -> bool:
         if kind == "completion_ack":
             return False
+        if (recipient or {}).get("_force_template"):
+            return True          # Meta already refused free-form for this message (131047)
         if self.s.template_mode == "always":
             return True
         if self.s.template_mode == "never":
@@ -47,7 +49,8 @@ class Notifier:
             return "skipped"
 
         out = build_notification(kind, notif, self.s.timezone)
-        use_template = out.template is not None and self._use_template(kind, notif.get("recipient"))
+        recipient = {**(notif.get("recipient") or {}), "_force_template": bool(notif.get("force_template"))}
+        use_template = out.template is not None and self._use_template(kind, recipient)
 
         if use_template:
             result = await self.wa.send_template(to, out.template.name, out.params)

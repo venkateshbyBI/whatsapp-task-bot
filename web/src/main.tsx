@@ -7,7 +7,7 @@ import { setTimezone } from "./format";
 import { Layout } from "./components/Layout";
 import { ErrorBox, Spinner, ToastProvider } from "./components/ui";
 import { Dashboard } from "./pages/Dashboard";
-import { ForgotPassword, Login, ResetPassword } from "./pages/Login";
+import { ForceChangePassword, ForgotPassword, Login, ResetPassword } from "./pages/Login";
 import { Tasks } from "./pages/Tasks";
 import { TaskNew } from "./pages/TaskNew";
 import { TaskDetail } from "./pages/TaskDetail";
@@ -27,6 +27,7 @@ function Protected({ allow, children }: { allow?: boolean; children: JSX.Element
   const loc = useLocation();
   if (loading) return <div className="center-page"><Spinner /></div>;
   if (!me) return <Navigate to="/login" replace state={{ from: loc.pathname + loc.search }} />;
+  if (me.must_change_password) return <ForceChangePassword />;
   if (allow === false) return <AccessDenied />;
   return children;
 }

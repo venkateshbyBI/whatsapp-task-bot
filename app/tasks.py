@@ -51,6 +51,20 @@ class InboundService:
             log.exception("Status update failed for %s", st.get("id"))
         if st.get("status") == "failed":
             log.error("Delivery failed to %s: %s", mask(st.get("recipient_id")), err)
+            if any(e.get("code") == 131047 for e in errors) and self.s.template_mode != "never":
+                await self._resend_as_template(st.get("id", ""))
+
+    async def _resend_as_template(self, wa_message_id: str) -> None:
+        """Meta refused a free-form message after accepting it (24-hour window closed): send the
+        approved template once instead. Only reminders/assignments/escalations of pending tasks."""
+        try:
+            notif_id = await self.repo.requeue_as_template(wa_message_id)
+            if notif_id:
+                status = await self.notifier.send_now(notif_id)
+                log.info("Resent %s as template after 131047: %s", notif_id, status)
+        except Exception:
+            # Left queued: the scheduler (every 5 minutes) sends it as a template.
+            log.exception("Template resend failed for %s", wa_message_id)
 
     # ================================================================ messages
     async def handle_message(self, inbound: Inbound, to_number: str | None = None) -> None:

@@ -54,7 +54,9 @@ replies work as before.
 ## One-time setup (test project first, then production)
 
 ### 1. Supabase SQL Editor
-1. Run `sql/008_task_management.sql`. It's safe to run again.
+1. Run `sql/008_task_management.sql`, then `sql/009_client_outlets_logins.sql`. Both are safe to run again and
+   never delete data. 009 adds client outlets (brand, Swiggy ID, Zomato ID, area, city, assigned user), the
+   "must change password" flag and password-reset dates for login accounts, and the WhatsApp 131047 template resend.
 2. Open `sql/setup_foresight_team.sql`, replace `REPLACE_WITH_EMAIL` with the first Admin's login email, and run it.
 
 ### 2. Supabase → Authentication
@@ -79,13 +81,28 @@ Submit the two new UTILITY templates:
 - `task_assignment_v2`: adds Client and Due.
 - `task_escalation_v2`: adds Client, Status and Elapsed time.
 
-The text is in `templates/whatsapp_templates.json`, or run `python -m scripts.templates submit`. The two reminder templates (`*_v2`) are unchanged. Templates are only used when the person hasn't messaged the bot in the last 24 hours. Until they're approved, keep `TEMPLATE_MODE=never` for testing.
+The text is in `templates/whatsapp_templates.json`, or run `python -m scripts.templates submit`. The two reminder templates (`*_v2`) are unchanged. Templates are only used when the person hasn't messaged the bot in the last 24 hours.
+
+**Once all four `*_v2` templates show Active in WhatsApp Manager, set `TEMPLATE_MODE=auto` in Railway.** With
+`TEMPLATE_MODE=never`, anyone who hasn't messaged the number in the last 24 hours gets nothing (Meta error 131047).
+With `auto`, the app sends free text inside the 24-hour window and the approved template outside it, and if Meta still
+reports 131047 for a message it resends that one message once as the template.
+
+**Test mode:** while `APP_ENV=test`, the server only sends to numbers in `TEST_ALLOWED_RECIPIENTS` (comma-separated,
+with country code, e.g. `919959380975,917904145341`). System settings lists any active employee who is blocked by
+this. Add their numbers, or set `APP_ENV=production` to send to everyone.
 
 ### 5. First login
 1. Sign in as the first Admin.
 2. Go to **Clients** and add your clients. `Foresight Consulting (Internal)` was already added by the setup script.
 3. Go to **Employees** and, for each person, check their role, **Reports to**, WhatsApp number and login email.
-4. Click **Create login**, generate a password, and send it to them privately. They can change it later with "Forgot password".
+4. Open **Employees → Login accounts**. For each person click **Create login**: the app makes a random temporary
+   password and shows it to you once. Send it privately. At their first sign-in they must choose their own password.
+   Later, use **Temporary password** again or **Email reset link** (needs SMTP, step 2.4). Passwords are never stored
+   or shown in readable form; the page shows each login email, role, status, last login and last password reset.
+5. **Clients → Import Excel**: choose your client sheet (client_Name, Brands Info, ID, ID, Area, Location or City,
+   Assigned User). The first ID column is read as the Swiggy ID and the second as the Zomato ID. Importing again
+   updates outlets instead of duplicating them; nothing is deleted.
 
 ## Using it
 
@@ -98,7 +115,9 @@ The text is in `templates/whatsapp_templates.json`, or run `python -m scripts.te
 | Reminders & escalations | Admin, Manager, TL | Every notification across the tasks they can see |
 | Reports | Everyone (limited to their visible tasks) | Client-, employee-, manager- and TL-wise; by creator; daily, weekly and monthly. Includes completion rate, on-time vs late, average hours to complete, reminders and escalations, and CSV export |
 | My team / Organization | Admin, Manager, TL | Reporting tree with each person's task counts |
-| Clients, Employees, System settings | Admin | Manage clients, people, roles and logins; settings are read-only |
+| Clients | Admin | Clients with their brands and outlets (Swiggy ID, Zomato ID, area, city, assigned user); Excel import and download |
+| Employees | Admin | People, roles and reporting lines; **Login accounts** tab with login email, status, last login, last password reset, temporary password and reset link |
+| System settings | Admin | Read-only; warns when templates are off or employees are blocked by Test mode |
 
 ## API
 
@@ -111,6 +130,10 @@ PATCH /api/tasks/{id}             POST /api/tasks/{id}/status      POST /api/tas
 GET  /api/tasks/export.csv        GET  /api/notifications          GET  /api/reports?group=…
 GET  /api/reports/export.csv      GET/POST/PUT /api/clients        GET/POST/PUT /api/employees
 POST /api/employees/{id}/login    GET  /api/settings
+GET  /api/employees/credentials   POST /api/employees/{id}/temporary-password
+POST /api/employees/{id}/reset-email                              POST /api/me/password-changed
+GET  /api/outlets?client_id=      POST /api/outlets                PUT  /api/outlets/{id}
+POST /api/clients/import
 ```
 
 Filters: `scope` (mine | assigned_by_me | team | all), `status` (not_started | in_progress | overdue |

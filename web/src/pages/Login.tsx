@@ -1,14 +1,24 @@
 import { FormEvent, ReactNode, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { getRemember, sb } from "../api";
+import { api, getRemember, sb } from "../api";
 import { useAuth } from "../auth";
 import { Icon } from "../components/icons";
 import { ThemeToggle } from "../components/Layout";
 import { PasswordInput } from "../components/ui";
-import { Lazy3D, StaticFallback } from "../components/three/Lazy3D";
+import { Lazy3D } from "../components/three/Lazy3D";
 
-const loadScene = () => import("../components/three/LoginScene");
+/** Shown while the 3D scene loads, and on devices without WebGL. */
+function FoodFallback() {
+  const items = ["🍔", "🍕", "🍟", "🥪", "🍩", "🥤", "🌮", "🍦"];
+  return (
+    <div className="food-fallback" aria-hidden>
+      {items.map((f, i) => <span key={i} style={{ ["--i" as string]: i }}>{f}</span>)}
+    </div>
+  );
+}
+
+const loadScene = () => import("../components/three/FoodScene");
 
 export function AuthCard({ title, subtitle, children, icon }: { title: string; subtitle?: ReactNode; children: ReactNode; icon?: ReactNode }) {
   const compact = typeof window !== "undefined" && window.innerWidth < 1024;
@@ -16,14 +26,8 @@ export function AuthCard({ title, subtitle, children, icon }: { title: string; s
     <div className="auth-page">
       <div className="auth-theme"><ThemeToggle /></div>
       <div className="auth-scene">
-        <Lazy3D load={loadScene} props={{ compact }} label="Foresight logo floating among 3D shapes" fallback={<StaticFallback />}
+        <Lazy3D load={loadScene} props={{ compact }} label="Burgers, pizza, fries and other restaurant food floating in 3D" fallback={<FoodFallback />}
           style={{ position: "absolute", inset: 0 }} />
-        <motion.div className="auth-scene-copy" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: .3, duration: .6 }}>
-          <div className="eyebrow">Task Manager</div>
-          <h2>Every task <em>assigned, reminded</em> and closed.</h2>
-          <p>Create tasks, track deadlines and let WhatsApp reminders and escalations handle the follow-up.</p>
-          <div className="auth-points"><span>WhatsApp reminders</span><span>Auto-escalation</span><span>Live reports</span></div>
-        </motion.div>
       </div>
       <div className="auth-side">
         <motion.div className="auth-card" initial={{ opacity: 0, y: 24, scale: .98 }} animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -235,6 +239,47 @@ export function ResetPassword() {
           <Link to="/login" className="link center"><Icon name="arrowLeft" size={14} /> Back to sign in</Link>
         </form>
       )}
+    </AuthCard>
+  );
+}
+
+/** After an Admin issued a temporary password, the employee must choose their own before using the app. */
+export function ForceChangePassword() {
+  const { me, refreshMe, signOut } = useAuth();
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const score = RULES.filter((r) => r.test(password)).length;
+  const meterColor = ["var(--red)", "var(--red)", "var(--amber)", "var(--blue)", "var(--green)"][score];
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (score < RULES.length) { setError("Meet all four rules: 8+ characters, an uppercase letter, a number and a symbol."); return; }
+    if (password !== confirm) { setError("The two passwords don't match."); return; }
+    setBusy(true);
+    setError(null);
+    const { error: err } = await sb().auth.updateUser({ password });
+    if (err) { setBusy(false); setError(err.message.includes("different") ? "Choose a password different from the temporary one." : err.message); return; }
+    try { await api("/me/password-changed", { method: "POST" }); } catch { /* flag clears next time */ }
+    await refreshMe();
+    setBusy(false);
+  };
+  return (
+    <AuthCard title="Choose your own password" icon={<div className="big-ico orange"><Icon name="lock" size={32} /></div>}
+      subtitle={<>Hi {me?.name?.split(" ")[0]}, you signed in with a temporary password. Set a private one to continue.</>}>
+      <form onSubmit={submit} className="form" noValidate>
+        {error && <div className="alert alert-error" role="alert">{error}</div>}
+        <label className="field"><span>New password</span>
+          <PasswordInput value={password} onChange={setPassword} autoComplete="new-password" autoFocus /></label>
+        <div className="pw-meter" aria-hidden>{[0, 1, 2, 3].map((i) => <i key={i} style={{ background: i < score ? meterColor : undefined }} />)}</div>
+        <ul className="pw-rules">
+          {RULES.map((r) => <li key={r.label} className={r.test(password) ? "ok" : ""}><Icon name={r.test(password) ? "check" : "x"} size={14} strokeWidth={2.6} /> {r.label}</li>)}
+        </ul>
+        <label className="field"><span>Confirm new password</span>
+          <PasswordInput value={confirm} onChange={setConfirm} autoComplete="new-password" invalid={!!confirm && confirm !== password} /></label>
+        <button className="btn btn-primary btn-block" disabled={busy}>{busy ? "Saving…" : "Save and continue"}</button>
+        <button type="button" className="link center" onClick={() => void signOut()}><Icon name="logout" size={14} /> Sign out</button>
+      </form>
     </AuthCard>
   );
 }

@@ -13,6 +13,19 @@ const STATS = [
   { s: "read", tone: "#10B981", icon: "read" }, { s: "failed", tone: "#EF4444", icon: "alert" }, { s: "skipped", tone: "#94A3B8", icon: "ban" },
 ] as const;
 
+/** Plain-language cause and fix for the WhatsApp errors we see most. */
+function failureHelp(err: string): string | null {
+  if (err.includes("131047")) return "This person hasn't messaged the WhatsApp number in the last 24 hours, so WhatsApp only accepts an approved template. Fix: set TEMPLATE_MODE=auto in Railway (templates must be approved in Meta). Until then, ask them to send “Hi”.";
+  if (err.includes("TEST_ALLOWED_RECIPIENTS")) return "Blocked by the app, not WhatsApp: the server runs in Test mode and this number isn't in TEST_ALLOWED_RECIPIENTS. Fix: add the number to that Railway variable, or set APP_ENV=production when you're ready to go live.";
+  if (err.includes("131030")) return "This number isn't on the WhatsApp test number's recipient list in Meta. Add it in Meta → WhatsApp → API Setup, or use your real business number.";
+  if (/\b190\b|access token|OAuthException/i.test(err)) return "The WhatsApp access token has expired or is invalid. Create a permanent System User token in Meta Business settings and update WHATSAPP_ACCESS_TOKEN in Railway.";
+  if (err.includes("132001")) return "Meta doesn't have this template (name or language). Check the template names in System settings match approved templates in WhatsApp Manager.";
+  if (err.includes("132000") || err.includes("132012")) return "The template's placeholders don't match what Meta approved. Check the template wording in WhatsApp Manager.";
+  if (err.includes("131026")) return "This number can't receive WhatsApp messages (not on WhatsApp, or an old WhatsApp version).";
+  if (err.includes("130472")) return "Meta held the message back as part of a marketing experiment; it wasn't delivered. Use a Utility template.";
+  return null;
+}
+
 export function Monitoring() {
   const [sp, setSp] = useSearchParams();
   const kind = sp.get("kind") ?? "all";
@@ -124,8 +137,8 @@ export function Monitoring() {
           <>
             <div><DeliverySteps n={open} /></div>
             {open.last_error && <div className="alert alert-error"><span><b>Failure reason</b><br />{open.last_error}</span></div>}
-            {open.last_error?.includes("131047") && (
-              <div className="alert alert-info">This person hasn't messaged the WhatsApp number in the last 24 hours, so only approved templates can reach them. Ask them to send “Hi”, or switch on templates.</div>
+            {open.last_error && failureHelp(open.last_error) && (
+              <div className="alert alert-info">{failureHelp(open.last_error)}</div>
             )}
             <div className="info-tiles">
               {([

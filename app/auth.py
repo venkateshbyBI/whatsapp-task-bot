@@ -31,6 +31,22 @@ class AuthProvider(Protocol):
     async def create_login(self, email: str, password: str) -> str: ...
     async def set_password(self, auth_user_id: str, password: str) -> None: ...
     async def find_login(self, email: str) -> str | None: ...
+    async def list_logins(self) -> dict[str, dict]: ...
+    async def send_reset_email(self, email: str, redirect_to: str | None) -> None: ...
+
+
+def _iso(v) -> str | None:
+    if v is None:
+        return None
+    return v.isoformat() if hasattr(v, "isoformat") else str(v)
+
+
+def login_info(u) -> dict:
+    """Safe, display-only facts about a login. Never includes the password or its hash."""
+    return {"auth_user_id": str(u.id), "email": u.email, "created_at": _iso(getattr(u, "created_at", None)),
+            "last_sign_in_at": _iso(getattr(u, "last_sign_in_at", None)),
+            "email_confirmed_at": _iso(getattr(u, "email_confirmed_at", None)),
+            "banned_until": _iso(getattr(u, "banned_until", None))}
 
 
 class SupabaseAuth:
@@ -101,3 +117,23 @@ class SupabaseAuth:
                 return None
             page += 1
         return None
+
+    async def list_logins(self) -> dict[str, dict]:
+        """auth user id -> login_info(). Admin screens only."""
+        client = await self._get()
+        out: dict[str, dict] = {}
+        for page in range(1, 21):
+            users = await client.auth.admin.list_users(page=page, per_page=200)
+            for u in users or []:
+                out[str(u.id)] = login_info(u)
+            if not users or len(users) < 200:
+                break
+        return out
+
+    async def send_reset_email(self, email: str, redirect_to: str | None) -> None:
+        client = await self._get()
+        try:
+            opts = {"redirect_to": redirect_to} if redirect_to else {}
+            await client.auth.reset_password_for_email(email, opts)
+        except Exception as exc:
+            raise AuthError(f"Could not send the reset email: {exc}") from exc

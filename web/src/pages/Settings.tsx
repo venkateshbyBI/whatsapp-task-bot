@@ -7,6 +7,7 @@ import { ErrorBox, fadeUp, PageHeader, SkeletonRows, useLoad } from "../componen
 interface SettingsData {
   environment: string; timezone: string; org_name: string; app_url: string; database: Record<string, string>;
   workflow: Record<string, string | number>; whatsapp: Record<string, unknown> & { templates: Record<string, string> };
+  delivery?: { test_mode: boolean; allowed_count: number; blocked_employees: string[] };
 }
 
 const mins = (v: unknown) => {
@@ -31,6 +32,18 @@ export function Settings() {
         actions={<button className="btn" onClick={() => { s.reload(); health.reload(); }}><Icon name="refresh" size={15} /> Refresh</button>} />
 
       <div className="alert alert-info"><span className="row"><Icon name="lock" /> Nothing on this page can be edited here, by design — it shows how the live system is configured.</span></div>
+
+      {d.delivery?.test_mode && !w.dry_run && d.delivery.blocked_employees.length > 0 && (
+        <div className="alert alert-warn"><span className="row" style={{ alignItems: "flex-start" }}><Icon name="alert" size={16} />
+          <span><b>{d.delivery.blocked_employees.length} active employee{d.delivery.blocked_employees.length > 1 ? "s" : ""} can't get WhatsApp messages:</b>{" "}
+            {d.delivery.blocked_employees.join(", ")}. The server is in Test mode and only sends to the {d.delivery.allowed_count} number{d.delivery.allowed_count === 1 ? "" : "s"} in
+            TEST_ALLOWED_RECIPIENTS. Add their numbers there in Railway, or set APP_ENV=production to go live.</span></span></div>
+      )}
+      {String(w.template_mode) === "never" && !w.dry_run && (
+        <div className="alert alert-warn"><span className="row" style={{ alignItems: "flex-start" }}><Icon name="alert" size={16} />
+          <span><b>Templates are off (TEMPLATE_MODE=never).</b> WhatsApp only delivers free-text messages to people who messaged the number in the last 24 hours;
+            everyone else gets error 131047. Once the templates below are approved in Meta, set TEMPLATE_MODE=auto in Railway.</span></span></div>
+      )}
 
       <div className="kpis">
         <div className="kpi" style={{ "--k": h?.ok ? "#10B981" : h ? "#EF4444" : "#94A3B8" } as React.CSSProperties}>

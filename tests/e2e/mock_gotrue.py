@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import json
 import secrets
+from datetime import datetime, timezone
 import time
 import uuid
 
@@ -67,6 +68,7 @@ async def token(request: Request, grant_type: str):
         u = next((x for x in USERS.values() if x["email"] == str(body.get("email", "")).lower()), None)
         if not u or u["_password"] != body.get("password"):
             return _err(400, "invalid_credentials", "Invalid login credentials")
+        u["last_sign_in_at"] = datetime.now(timezone.utc).isoformat()     # as Supabase records it
         return _session(u)
     if grant_type == "refresh_token":
         uid = REFRESH.pop(body.get("refresh_token", ""), None)

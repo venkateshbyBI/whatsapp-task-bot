@@ -1,14 +1,33 @@
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { AnimatePresence } from "framer-motion";
-import { api, Employee, qs, ReportRow, Role } from "../api";
-import { ROLE_LABELS } from "../format";
+import { api, Employee, LoginAccount, qs, ReportRow, Role } from "../api";
+import { fmtDateTime, relative, ROLE_LABELS } from "../format";
 import { Icon } from "../components/icons";
-import { Avatar, Drawer, Empty, ErrorBox, Kpi, Modal, PageHeader, RoleBadge, SkeletonRows, useLoad, useToast } from "../components/ui";
+import { Avatar, Confirm, Drawer, Empty, ErrorBox, Kpi, Modal, PageHeader, RoleBadge, SkeletonRows, Tabs, useLoad, useToast } from "../components/ui";
 
 const ROLES: (Role | "")[] = ["", "admin", "manager", "team_leader", "employee"];
 
 export function Employees() {
+  const [tab, setTab] = useState<"people" | "logins">(() => (new URLSearchParams(location.search).get("tab") === "logins" ? "logins" : "people"));
+  const [adding, setAdding] = useState(0);
+  return (
+    <>
+      <PageHeader title="Employees & permissions" eyebrow="Administration"
+        subtitle="Role and 'Reports to' decide who can see and assign whose tasks. WhatsApp numbers receive the notifications."
+        actions={tab === "people" ? <button className="btn btn-primary" onClick={() => setAdding((n) => n + 1)}><Icon name="plus" size={16} /> Add employee</button> : undefined} />
+      <div style={{ marginBottom: 16 }}>
+        <Tabs id="emptab" value={tab} onChange={setTab} items={[
+          { value: "people", label: "People" },
+          { value: "logins", label: "Login accounts" },
+        ]} />
+      </div>
+      {tab === "people" ? <People adding={adding} /> : <LoginAccounts />}
+    </>
+  );
+}
+
+function People({ adding }: { adding: number }) {
   const [inactive, setInactive] = useState(false);
   const list = useLoad(() => api<Employee[]>(`/employees${qs({ include_inactive: inactive })}`), [inactive]);
   const stats = useLoad(() => api<{ rows: ReportRow[] }>("/reports?group=employee"), []);
@@ -22,12 +41,10 @@ export function Employees() {
     && (!q.trim() || [e.name, e.email, e.designation, e.whatsapp_number].some((v) => v?.toLowerCase().includes(q.trim().toLowerCase())))), [all, role, q]);
   const byId = useMemo(() => new Map((stats.data?.rows ?? []).map((r) => [r.key, r])), [stats.data]);
   const withLogin = all.filter((e) => e.has_login).length;
+  useEffect(() => { if (adding) setEdit("new"); }, [adding]);
 
   return (
     <>
-      <PageHeader title="Employees & permissions" eyebrow="Administration"
-        subtitle="Role and 'Reports to' decide who can see and assign whose tasks. WhatsApp numbers receive the notifications."
-        actions={<button className="btn btn-primary" onClick={() => setEdit("new")}><Icon name="plus" size={16} /> Add employee</button>} />
 
       <div className="kpis">
         <Kpi label="People" value={list.data ? all.length : undefined} tone="blue" icon="people" index={0} loading={list.loading} />
@@ -59,7 +76,7 @@ export function Employees() {
                   <tbody>
                     {rows.map((e) => (
                       <tr key={e.id} className="clickable" onClick={() => setView(e)} style={{ opacity: e.is_active ? 1 : .6 }}>
-                        <td><div className="person"><Avatar name={e.name} size="sm" /><div className="person-meta"><b>{e.name}</b>{e.designation && <span>{e.designation}</span>}</div></div></td>
+                        <td><div className="person"><Avatar name={e.name} size="sm" /><div className="person-meta"><b>{e.name}</b><span>{e.designation ?? ""}</span></div></div></td>
                         <td><RoleBadge r={e.role} /></td>
                         <td>{e.reports_to?.name ?? <span className="faint">Top level</span>}</td>
                         <td className="nowrap">+{e.whatsapp_number}</td>
@@ -238,6 +255,165 @@ function LoginForm({ e, onClose, onSaved }: { e: Employee; onClose: () => void; 
           </div>
           <small className="hint">At least 8 characters. The password is hidden and isn't saved in this app — copy it and send it to {e.name} privately (not in a group).</small></label>
       </form>
+    </Modal>
+  );
+}
+
+// ------------------------------------------------------------------ login accounts (Admin)
+type LoginStatus = "active" | "change" | "none" | "inactive";
+function loginStatus(a: LoginAccount): LoginStatus {
+  if (!a.is_active) return "inactive";
+  if (!a.has_login) return "none";
+  return a.must_change_password ? "change" : "active";
+}
+const LS_LABEL: Record<LoginStatus, string> = { active: "Active", change: "Must change password", none: "No login", inactive: "Inactive" };
+const LS_CLASS: Record<LoginStatus, string> = { active: "badge-completed", change: "badge-in_progress", none: "nb-skipped", inactive: "badge-cancelled" };
+
+function resetCell(a: LoginAccount) {
+  if (!a.last_password_reset_at && !a.last_reset_email_at) {
+    return <span className="faint" title={a.login_created_at ? `Login created ${fmtDateTime(a.login_created_at)}` : undefined}>{a.has_login ? "Not since login was created" : "—"}</span>;
+  }
+  return (
+    <div className="stack-tight">
+      {a.last_password_reset_at && <span title="Temporary password issued or password changed">{fmtDateTime(a.last_password_reset_at)}</span>}
+      {a.last_reset_email_at && <span className="faint">Reset link emailed {relative(a.last_reset_email_at)}</span>}
+    </div>
+  );
+}
+
+function LoginAccounts() {
+  const list = useLoad(() => api<{ rows: LoginAccount[]; auth_available: boolean }>("/employees/credentials"), []);
+  const toast = useToast();
+  const [q, setQ] = useState("");
+  const [status, setStatus] = useState<LoginStatus | "">("");
+  const [temp, setTemp] = useState<LoginAccount | null>(null);
+  const [mail, setMail] = useState<LoginAccount | null>(null);
+  const rows = (list.data?.rows ?? []).filter((a) => (!status || loginStatus(a) === status)
+    && (!q.trim() || [a.name, a.email, a.role_label].some((v) => v?.toLowerCase().includes(q.trim().toLowerCase()))));
+  const all = list.data?.rows ?? [];
+  const count = (s: LoginStatus) => all.filter((a) => loginStatus(a) === s).length;
+
+  const sendMail = async (a: LoginAccount) => {
+    try {
+      await api(`/employees/${a.id}/reset-email`, { method: "POST" });
+      toast("success", `Reset link sent to ${a.email}.`);
+      list.reload();
+    } catch (e) { toast("error", (e as Error).message); }
+    setMail(null);
+  };
+
+  const actions = (a: LoginAccount) => (
+    <div className="row" style={{ gap: 6 }}>
+      <button className="btn btn-xs" disabled={!a.email || !a.is_active} title={!a.email ? "Add an email first" : ""} onClick={() => setTemp(a)}>
+        <Icon name="key" size={13} /> {a.has_login ? "Temporary password" : "Create login"}</button>
+      <button className="btn btn-xs btn-ghost" disabled={!a.has_login || !a.is_active} onClick={() => setMail(a)}><Icon name="mail" size={13} /> Email reset link</button>
+    </div>
+  );
+
+  return (
+    <>
+      <div className="alert alert-info" style={{ marginBottom: 16 }}><Icon name="lock" size={15} /><span className="alert-text">Passwords are never stored or shown in readable form, not even to Admins. To give someone access, create a <b>temporary password</b> (shown to you once; they must change it when they sign in) or email them a <b>reset link</b>.</span></div>
+      {list.data && !list.data.auth_available && <div className="alert alert-warn" style={{ marginBottom: 16 }}>Couldn't reach Supabase Auth, so login dates are missing. Try Refresh in a minute.</div>}
+      <div className="kpis">
+        <Kpi label="Active logins" value={list.data ? count("active") : undefined} tone="green" icon="check" index={0} loading={list.loading} />
+        <Kpi label="Must change password" value={list.data ? count("change") : undefined} tone="amber" icon="key" index={1} loading={list.loading} />
+        <Kpi label="No login yet" value={list.data ? count("none") : undefined} tone="slate" icon="user" index={2} loading={list.loading} />
+        <Kpi label="Inactive" value={list.data ? count("inactive") : undefined} tone="red" icon="ban" index={3} loading={list.loading} />
+      </div>
+      <div className="toolbar">
+        <div className="input-icon search"><Icon name="search" size={16} />
+          <input type="search" placeholder="Search name, email or role…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search logins" /></div>
+        <select value={status} onChange={(e) => setStatus(e.target.value as LoginStatus | "")} aria-label="Account status">
+          <option value="">All accounts</option>{(Object.keys(LS_LABEL) as LoginStatus[]).map((s) => <option key={s} value={s}>{LS_LABEL[s]}</option>)}</select>
+        <button className="btn btn-sm" style={{ marginLeft: "auto" }} onClick={list.reload}><Icon name="refresh" size={14} /> Refresh</button>
+      </div>
+      <section className="card flush">
+        {list.loading && !list.data ? <SkeletonRows rows={6} /> : list.error ? <div style={{ padding: 16 }}><ErrorBox error={list.error} onRetry={list.reload} /></div> :
+          !rows.length ? <Empty title="Nobody matches" icon="people" /> : (
+            <>
+              <div className="table-wrap responsive">
+                <table className="table">
+                  <thead><tr><th>Employee</th><th>Email / login ID</th><th>Role</th><th>Account status</th><th>Last login</th><th>Last password reset</th><th>Account actions</th></tr></thead>
+                  <tbody>
+                    {rows.map((a) => (
+                      <tr key={a.id} style={{ opacity: a.is_active ? 1 : .65 }}>
+                        <td><div className="person"><Avatar name={a.name} size="sm" /><div className="person-meta"><b>{a.name}</b>{a.designation && <span>{a.designation}</span>}</div></div></td>
+                        <td>{a.email ?? <span className="faint">Not set</span>}</td>
+                        <td><RoleBadge r={a.role} /></td>
+                        <td><span className={`badge ${LS_CLASS[loginStatus(a)]}`}>{LS_LABEL[loginStatus(a)]}</span></td>
+                        <td className="nowrap small">{a.last_sign_in_at ? <span title={fmtDateTime(a.last_sign_in_at)}>{relative(a.last_sign_in_at)}</span> : <span className="faint">{a.has_login ? "Never" : "—"}</span>}</td>
+                        <td className="nowrap small">{resetCell(a)}</td>
+                        <td className="nowrap">{actions(a)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="cards-list">
+                {rows.map((a) => (
+                  <div key={a.id} className="rcard">
+                    <div className="rcard-top"><div className="person"><Avatar name={a.name} size="sm" /><div className="person-meta"><b>{a.name}</b><span>{a.role_label}</span></div></div>
+                      <span className={`badge ${LS_CLASS[loginStatus(a)]}`}>{LS_LABEL[loginStatus(a)]}</span></div>
+                    <div className="rcard-meta" style={{ marginTop: 8 }}>
+                      <span><Icon name="mail" size={12} /> {a.email ?? "No email"}</span>
+                      <span><Icon name="clock" size={12} /> Last login {a.last_sign_in_at ? relative(a.last_sign_in_at) : "never"}</span>
+                      <span><Icon name="key" size={12} /> Password reset {a.last_password_reset_at ? fmtDateTime(a.last_password_reset_at) : "not yet"}</span>
+                    </div>
+                    <div className="rcard-actions">{actions(a)}</div>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+      </section>
+      <AnimatePresence>
+        {temp && <TempPassword key="t" a={temp} onClose={() => { setTemp(null); list.reload(); }} />}
+        {mail && <Confirm key="m" title="Email a reset link?" confirmLabel="Send link" onClose={() => setMail(null)} onConfirm={() => sendMail(mail)}
+          message={<>Supabase will email <b>{mail.email}</b> a secure link to choose a new password. Their current password keeps working until they use it.
+            <br /><span className="faint small">Needs working email (custom SMTP) in Supabase; otherwise use a temporary password.</span></>} />}
+      </AnimatePresence>
+    </>
+  );
+}
+
+function TempPassword({ a, onClose }: { a: LoginAccount; onClose: () => void }) {
+  const toast = useToast();
+  const [pw, setPw] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const create = async () => {
+    setBusy(true); setError(null);
+    try {
+      const r = await api<{ temporary_password: string }>(`/employees/${a.id}/temporary-password`, { method: "POST" });
+      setPw(r.temporary_password);
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  };
+  const copy = async () => {
+    if (!pw) return;
+    try { await navigator.clipboard.writeText(pw); setCopied(true); toast("success", "Copied. Share it privately."); }
+    catch { toast("error", "Couldn't copy. Select the text and copy it manually."); }
+  };
+  const close = () => { setPw(null); onClose(); };
+  return (
+    <Modal title={`${a.has_login ? "Temporary password" : "Create login"} · ${a.name}`} onClose={close} footer={pw
+      ? <button className="btn btn-primary" onClick={close}>I've shared it, close</button>
+      : <><button className="btn" onClick={close}>Back</button><button className="btn btn-primary" disabled={busy} onClick={() => void create()}>{busy ? "Creating…" : "Create temporary password"}</button></>}>
+      <div className="form">
+        {error && <div className="alert alert-error">{error}</div>}
+        {!pw ? <>
+          <p style={{ margin: 0 }}>This sets a new random password for <b>{a.email}</b>{a.has_login ? " and replaces their current one" : " and creates their login"}.</p>
+          <ul className="muted small" style={{ margin: 0, paddingLeft: 18 }}>
+            <li>It is shown to you <b>only once</b> and never stored in readable form.</li>
+            <li>{a.name} must choose their own password right after signing in.</li>
+            <li>Share it privately (in person or a direct message), never in a group.</li>
+          </ul>
+        </> : <>
+          <div className="alert alert-success"><Icon name="check" size={15} /><span className="alert-text">Done. Give {a.name} this temporary password:</span></div>
+          <div className="secret-box"><code>{pw}</code><button className="btn btn-sm" onClick={() => void copy()}><Icon name={copied ? "check" : "copy"} size={14} /> {copied ? "Copied" : "Copy"}</button></div>
+          <p className="muted small" style={{ margin: 0 }}>Login: <b>{a.email}</b>. After you close this window the password can't be shown again; create a new one if it's lost.</p>
+        </>}
+      </div>
     </Modal>
   );
 }

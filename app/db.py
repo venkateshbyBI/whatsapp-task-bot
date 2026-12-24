@@ -44,7 +44,7 @@ def _clean(params: dict[str, Any]) -> dict[str, Any]:
     for k, v in params.items():
         if isinstance(v, datetime):
             v = iso(v)
-        elif isinstance(v, (dict, list)) and k in ("p_raw", "p_metadata", "p_data", "p_filters"):
+        elif isinstance(v, (dict, list)) and k in ("p_raw", "p_metadata", "p_data", "p_filters", "p_rows"):
             v = json.loads(json.dumps(v, default=str))
         out[k] = v
     return out
@@ -198,4 +198,32 @@ class Repository:
 
     async def web_settings(self) -> dict:
         return await self._call("web_settings") or {}
+
+    # ---------------------------------------------------------------- logins
+    async def web_login_flags(self, actor: str) -> dict:
+        return await self._call("web_login_flags", p_actor=actor) or {}
+
+    async def web_set_must_change(self, actor: str, employee_id: str, value: bool) -> dict:
+        return await self._call("web_set_must_change", p_actor=actor, p_employee=employee_id, p_value=value)
+
+    async def web_login_events(self, actor: str) -> dict:
+        return await self._call("web_login_events", p_actor=actor) or {}
+
+    async def web_log_login_event(self, actor: str, employee_id: str, event: str) -> dict:
+        return await self._call("web_log_login_event", p_actor=actor, p_employee=employee_id, p_event=event)
+
+    # ---------------------------------------------------------------- client outlets
+    async def web_list_outlets(self, actor: str, client_id: str | None, include_inactive: bool = False) -> list[dict]:
+        return await self._call("web_list_outlets", p_actor=actor, p_client=client_id,
+                                p_include_inactive=include_inactive) or []
+
+    async def web_upsert_outlet(self, actor: str, data: dict) -> dict:
+        return await self._call("web_upsert_outlet", p_actor=actor, p_data=data)
+
+    async def web_import_outlets(self, actor: str, rows: list[dict]) -> dict:
+        return await self._call("web_import_outlets", p_actor=actor, p_rows=rows)
+
+    # ---------------------------------------------------------------- WhatsApp 131047 recovery
+    async def requeue_as_template(self, wa_message_id: str) -> str | None:
+        return await self._call("requeue_as_template", p_wa_message_id=wa_message_id)
 

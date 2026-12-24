@@ -156,7 +156,7 @@ export function Drawer({ open, onClose, title, subtitle, children, footer }: {
 }
 
 export function Confirm({ title, message, confirmLabel, danger, onConfirm, onClose, children }: {
-  title: string; message: string; confirmLabel: string; danger?: boolean;
+  title: string; message: ReactNode; confirmLabel: string; danger?: boolean;
   onConfirm: () => Promise<void> | void; onClose: () => void; children?: ReactNode;
 }) {
   const [busy, setBusy] = useState(false);

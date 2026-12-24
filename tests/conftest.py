@@ -22,7 +22,8 @@ import pytest
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 DB_URL = os.getenv("TEST_DATABASE_URL", "")
 MIGRATIONS = ["002_schema.sql", "003_functions.sql", "004_views.sql", "005_security.sql",
-              "007_groups_and_recovery.sql", "008_task_management.sql", "seed_test.sql"]
+              "007_groups_and_recovery.sql", "008_task_management.sql",
+              "009_client_outlets_logins.sql", "seed_test.sql"]
 
 ARUN, ADMIN, RAVI, PRIYA, KARTHIK = ("919800000001", "919800000002", "919800000003",
                                      "919800000004", "919800000005")
@@ -95,10 +96,10 @@ def database():
 @pytest.fixture
 def clean_db(database):
     sql("truncate public.task_activity_logs, public.whatsapp_messages, public.task_notifications, "
-        "public.tasks, public.authorized_groups, public.clients restart identity cascade")
+        "public.tasks, public.authorized_groups, public.client_outlets, public.clients restart identity cascade")
     sql("delete from public.employees where whatsapp_number not in (%s, %s, %s, %s, %s)",
         ARUN, ADMIN, RAVI, PRIYA, KARTHIK)
-    sql("update public.employees set email = null, auth_user_id = null, is_active = true")
+    sql("update public.employees set email = null, auth_user_id = null, is_active = true, must_change_password = false")
     sql("update public.employees set role = 'team_leader', team_leader_id = null where whatsapp_number = %s", ARUN)
     sql("update public.employees set role = 'admin', team_leader_id = null where whatsapp_number = %s", ADMIN)
     sql("update public.employees set role = 'employee', team_leader_id = (select id from public.employees "
@@ -177,6 +178,14 @@ class FakeAuth:
 
     async def find_login(self, email: str):
         return self.logins.get(email.lower())
+
+    async def list_logins(self):
+        return {uid: {"auth_user_id": uid, "email": email, "created_at": "2026-12-01T10:00:00+00:00",
+                      "last_sign_in_at": None, "email_confirmed_at": "2026-12-01T10:00:00+00:00",
+                      "banned_until": None} for email, uid in self.logins.items()}
+
+    async def send_reset_email(self, email: str, redirect_to):
+        self.reset_emails = getattr(self, "reset_emails", []) + [(email, redirect_to)]
 
 
 @pytest.fixture

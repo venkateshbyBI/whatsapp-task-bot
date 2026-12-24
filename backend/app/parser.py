@@ -74,10 +74,6 @@ class Completion:
     refs: list[str] = field(default_factory=list)
     task_id: str | None = None          # from an interactive list/button choice
 
-    @property
-    def is_bare(self) -> bool:
-        return not self.refs and not self.task_id
-
 
 @dataclass
 class Assignment:

@@ -95,10 +95,3 @@ export async function readSheet(file: File): Promise<string[][]> {
   });
   return out;
 }
-
-export function minutesLabel(m: number | null | undefined): string {
-  if (m === null || m === undefined) return "—";
-  const h = Math.floor(m / 60);
-  const mm = m % 60;
-  return h ? `${h}h ${String(mm).padStart(2, "0")}m` : `${mm}m`;
-}

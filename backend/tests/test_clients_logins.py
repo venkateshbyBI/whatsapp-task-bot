@@ -5,7 +5,7 @@ Real Postgres with every migration; only Meta's Graph API and Supabase Auth are 
 from __future__ import annotations
 
 from tests.conftest import ADMIN, ARUN, PRIYA, RAVI, post_webhook, requires_db, sql, status_payload
-from tests.test_web import MUKESH, create, emp_id, h, seeds, web  # noqa: F401  (fixtures)
+from tests.test_web import create, emp_id, h, seeds, web  # noqa: F401  (fixtures)
 
 pytestmark = requires_db
 

@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 from zoneinfo import ZoneInfo
 
-from app.timeutil import now_utc, parse_ts, to_local_str
+from app.timeutil import now_utc, parse_ts
 
 
 @dataclass(frozen=True)
@@ -57,6 +57,7 @@ STATUS_LABELS = {"not_started": "Not Started", "in_progress": "In Progress", "ov
 
 
 def render(template: TemplateDef, params: list[str]) -> str:
+    """Fills a template's {{1}}, {{2}}… (used by the tests to check every template is complete)."""
     body = template.body
     for i, value in enumerate(params, start=1):
         body = body.replace("{{%d}}" % i, value)

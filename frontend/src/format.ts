@@ -2,7 +2,6 @@ import type { DisplayStatus, Priority, Role } from "./api";
 
 let TZ = "Asia/Kolkata";
 export function setTimezone(tz: string) { TZ = tz || "Asia/Kolkata"; }
-export function timezone() { return TZ; }
 
 export const ROLE_LABELS: Record<Role, string> = {
   admin: "Admin", manager: "Manager", team_leader: "Team Leader", employee: "User",
@@ -31,10 +30,6 @@ export function fmtDateTime(v: string | null | undefined): string {
 export function fmtDate(v: string | null | undefined): string {
   if (!v) return "—";
   return dtf({ day: "2-digit", month: "short", year: "numeric" }).format(new Date(v));
-}
-export function fmtTime(v: string | null | undefined): string {
-  if (!v) return "";
-  return dtf({ hour: "2-digit", minute: "2-digit", hour12: true }).format(new Date(v));
 }
 
 /** "2 h 5 min ago" / "in 3 h" */

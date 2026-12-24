@@ -1,5 +1,6 @@
-# ---- secrets: never commit
+# ---- secrets and private data: never commit
 .env
+*.local.sql
 .env.*
 !.env.test.example
 !.env.production.example

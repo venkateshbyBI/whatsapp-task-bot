@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from zoneinfo import ZoneInfo
 
 
 def now_utc() -> datetime:
@@ -26,10 +25,3 @@ def from_unix(value: str | int | None) -> datetime:
     except (TypeError, ValueError):
         return now_utc()
 
-
-def to_local_str(dt: datetime | str | None, tz: str = "Asia/Kolkata") -> str:
-    if isinstance(dt, str):
-        dt = parse_ts(dt)
-    if dt is None:
-        return "-"
-    return dt.astimezone(ZoneInfo(tz)).strftime("%d %b %Y, %I:%M %p IST")

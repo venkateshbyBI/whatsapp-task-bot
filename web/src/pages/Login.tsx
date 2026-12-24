@@ -1,29 +1,46 @@
-import { FormEvent, lazy, ReactNode, Suspense, useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { sb } from "../api";
+import { FormEvent, ReactNode, useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { motion } from "framer-motion";
+import { getRemember, sb } from "../api";
 import { useAuth } from "../auth";
-import { useTilt } from "../components/ui";
+import { Icon } from "../components/icons";
+import { ThemeToggle } from "../components/Layout";
+import { PasswordInput } from "../components/ui";
+import { Lazy3D, StaticFallback } from "../components/three/Lazy3D";
 
-const Scene3D = lazy(() => import("../components/Scene3D"));
+const loadScene = () => import("../components/three/LoginScene");
 
-export function AuthCard({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
-  const tilt = useTilt<HTMLDivElement>(6);
+export function AuthCard({ title, subtitle, children, icon }: { title: string; subtitle?: ReactNode; children: ReactNode; icon?: ReactNode }) {
+  const compact = typeof window !== "undefined" && window.innerWidth < 1024;
   return (
     <div className="auth-page">
-      <Suspense fallback={null}><Scene3D /></Suspense>
-      <div className="auth-intro">
-        <span className="auth-kicker">Foresight Consulting</span>
-        <h2>Every task assigned, reminded and closed.</h2>
-        <p>Create tasks, track deadlines and let WhatsApp reminders and escalations do the follow-up.</p>
+      <div className="auth-theme"><ThemeToggle /></div>
+      <div className="auth-scene">
+        <Lazy3D load={loadScene} props={{ compact }} label="Foresight logo floating among 3D shapes" fallback={<StaticFallback />}
+          style={{ position: "absolute", inset: 0 }} />
+        <motion.div className="auth-scene-copy" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: .3, duration: .6 }}>
+          <div className="eyebrow">Task Manager</div>
+          <h2>Every task <em>assigned, reminded</em> and closed.</h2>
+          <p>Create tasks, track deadlines and let WhatsApp reminders and escalations handle the follow-up.</p>
+          <div className="auth-points"><span>WhatsApp reminders</span><span>Auto-escalation</span><span>Live reports</span></div>
+        </motion.div>
       </div>
-      <div className="auth-card tilt" ref={tilt}>
-        <span className="glare" aria-hidden />
-        <img src="/foresight-logo.png" alt="Foresight Consulting" className="auth-logo" />
-        <h1>{title}</h1>
-        {subtitle && <p className="muted center">{subtitle}</p>}
-        {children}
+      <div className="auth-side">
+        <motion.div className="auth-card" initial={{ opacity: 0, y: 24, scale: .98 }} animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ type: "spring", stiffness: 260, damping: 26 }}>
+          <div className="auth-brand">
+            {icon ?? <img src="/foresight-mark.png" alt="" className="auth-logo-mark" />}
+            <div className="auth-wordmark">
+              <div className="brand-name">FORESIGHT</div>
+              <div className="brand-sub">CONSULTING</div>
+            </div>
+          </div>
+          <h1>{title}</h1>
+          {subtitle && <p className="muted center" style={{ margin: 0 }}>{subtitle}</p>}
+          {children}
+        </motion.div>
+        <p className="auth-foot">© {new Date().getFullYear()} Foresight Consulting Pvt Ltd · Internal use only</p>
       </div>
-      <p className="auth-foot">© {new Date().getFullYear()} Foresight Consulting Pvt Ltd · Internal use only</p>
     </div>
   );
 }
@@ -31,21 +48,27 @@ export function AuthCard({ title, subtitle, children }: { title: string; subtitl
 export function Login() {
   const { signIn, me, error: authError } = useAuth();
   const nav = useNavigate();
+  const loc = useLocation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [remember, setRememberState] = useState(getRemember());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [touched, setTouched] = useState(false);
+  const notice = (loc.state as { reset?: boolean } | null)?.reset ? "Your password was updated. Sign in with the new password." : null;
 
-  useEffect(() => { if (me) nav("/", { replace: true }); }, [me, nav]);
+  useEffect(() => { if (me) nav((loc.state as { from?: string } | null)?.from ?? "/", { replace: true }); }, [me, nav, loc.state]);
   useEffect(() => { if (authError) setError(authError); }, [authError]);
 
+  const emailBad = touched && !/^\S+@\S+\.\S+$/.test(email.trim());
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    setTouched(true);
     if (!email.trim() || !password) { setError("Enter your email and password."); return; }
     setBusy(true);
     setError(null);
     try {
-      await signIn(email, password);
+      await signIn(email, password, remember);
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -54,21 +77,33 @@ export function Login() {
   };
 
   return (
-    <AuthCard title="Sign in to Task Manager" subtitle="Use the email your Admin registered for you.">
+    <AuthCard title="Welcome back" subtitle="Sign in with the email your Admin registered for you.">
       <form onSubmit={submit} className="form" noValidate>
-        {error && <div className="alert alert-error" role="alert">{error}</div>}
+        {notice && !error && <div className="alert alert-success" role="status">{notice}</div>}
+        {error && <motion.div className="alert alert-error" role="alert" initial={{ x: -8 }} animate={{ x: [8, -6, 4, 0] }} transition={{ duration: .35 }}>{error}</motion.div>}
         <label className="field">
-          <span>Email</span>
-          <input type="email" autoComplete="username" value={email} autoFocus
-            onChange={(e) => setEmail(e.target.value)} placeholder="name@foresightconsulting.in" />
+          <span>Email address</span>
+          <div className="input-icon">
+            <Icon name="mail" size={17} />
+            <input type="email" autoComplete="username" value={email} autoFocus aria-invalid={emailBad || undefined}
+              onChange={(e) => setEmail(e.target.value)} placeholder="name@foresightconsulting.in" />
+          </div>
+          {emailBad && <span className="err">Enter a valid email address.</span>}
         </label>
         <label className="field">
           <span>Password</span>
-          <input type="password" autoComplete="current-password" value={password}
-            onChange={(e) => setPassword(e.target.value)} />
+          <PasswordInput value={password} onChange={setPassword} autoComplete="current-password" placeholder="Your password" />
         </label>
-        <button className="btn btn-primary btn-block" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
-        <Link to="/forgot-password" className="link center">Forgot password?</Link>
+        <div className="auth-row">
+          <label className="check"><input type="checkbox" checked={remember} onChange={(e) => setRememberState(e.target.checked)} /> Remember me</label>
+          <Link to="/forgot-password" className="link orange">Forgot password?</Link>
+        </div>
+        <button className="btn btn-primary btn-block" disabled={busy}>
+          {busy ? <><span className="spin" style={{ width: 16, height: 16, borderTopColor: "#fff" }} /> Signing in…</> : <>Sign in <Icon name="arrowRight" size={17} /></>}
+        </button>
+        <p className="muted small center" style={{ margin: 0 }}>
+          <Icon name="shield" size={13} /> Accounts are created by your Admin. Sign-ups are closed.
+        </p>
       </form>
     </AuthCard>
   );
@@ -93,31 +128,46 @@ export function ForgotPassword() {
     else setSent(true);
   };
 
-  return (
-    <AuthCard title="Reset your password">
-      {sent ? (
+  if (sent) {
+    return (
+      <AuthCard title="Check your inbox" icon={<div className="big-ico green"><Icon name="mail" size={32} /></div>}
+        subtitle={<>If <b>{email}</b> is registered, a reset link is on its way.</>}>
         <div className="form">
-          <div className="alert alert-success">
-            If {email} is registered, a reset link is on its way. Open it on this device to choose a new password.
-          </div>
-          <p className="muted small">No email after a few minutes? Check spam, or ask your Admin to reset your password.</p>
-          <Link to="/login" className="btn btn-block">Back to sign in</Link>
+          <div className="alert alert-info">Open the link on this device to choose a new password. It expires after a short time.</div>
+          <p className="muted small center" style={{ margin: 0 }}>No email after a few minutes? Check spam, or ask your Admin to reset your password.</p>
+          <button className="btn btn-block" onClick={() => setSent(false)}><Icon name="refresh" size={16} /> Send again</button>
+          <Link to="/login" className="link center"><Icon name="arrowLeft" size={14} /> Back to sign in</Link>
         </div>
-      ) : (
-        <form onSubmit={submit} className="form" noValidate>
-          <p className="muted">Enter your work email and we'll send you a link to set a new password.</p>
-          {error && <div className="alert alert-error" role="alert">{error}</div>}
-          <label className="field">
-            <span>Email</span>
-            <input type="email" value={email} autoFocus onChange={(e) => setEmail(e.target.value)} />
-          </label>
-          <button className="btn btn-primary btn-block" disabled={busy}>{busy ? "Sending…" : "Send reset link"}</button>
-          <Link to="/login" className="link center">Back to sign in</Link>
-        </form>
-      )}
+      </AuthCard>
+    );
+  }
+
+  return (
+    <AuthCard title="Forgot your password?" icon={<div className="big-ico orange"><Icon name="key" size={32} /></div>}
+      subtitle="Enter your work email and we'll send you a link to set a new one.">
+      <form onSubmit={submit} className="form" noValidate>
+        {error && <div className="alert alert-error" role="alert">{error}</div>}
+        <label className="field">
+          <span>Email address</span>
+          <div className="input-icon">
+            <Icon name="mail" size={17} />
+            <input type="email" value={email} autoFocus autoComplete="username" placeholder="name@foresightconsulting.in"
+              onChange={(e) => setEmail(e.target.value)} />
+          </div>
+        </label>
+        <button className="btn btn-primary btn-block" disabled={busy}>{busy ? "Sending…" : <>Send reset link <Icon name="send" size={16} /></>}</button>
+        <Link to="/login" className="link center"><Icon name="arrowLeft" size={14} /> Back to sign in</Link>
+      </form>
     </AuthCard>
   );
 }
+
+const RULES: { test: (p: string) => boolean; label: string; required?: boolean }[] = [
+  { test: (p) => p.length >= 8, label: "At least 8 characters", required: true },
+  { test: (p) => /[A-Z]/.test(p), label: "One uppercase letter" },
+  { test: (p) => /\d/.test(p), label: "One number" },
+  { test: (p) => /[^A-Za-z0-9]/.test(p), label: "One symbol" },
+];
 
 export function ResetPassword() {
   const nav = useNavigate();
@@ -136,23 +186,29 @@ export function ResetPassword() {
     return () => data.subscription.unsubscribe();
   }, []);
 
+  const score = RULES.filter((r) => r.test(password)).length;
+  const meterColor = ["var(--red)", "var(--red)", "var(--amber)", "var(--blue)", "var(--green)"][score];
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (password.length < 8) { setError("Use at least 8 characters."); return; }
     if (password !== confirm) { setError("The two passwords don't match."); return; }
     setBusy(true);
+    setError(null);
     const { error: err } = await sb().auth.updateUser({ password });
     setBusy(false);
     if (err) { setError(err.message); return; }
     await sb().auth.signOut();
-    nav("/login", { replace: true });
+    nav("/login", { replace: true, state: { reset: true } });
   };
 
   return (
-    <AuthCard title="Choose a new password">
+    <AuthCard title="Set a new password" icon={<div className="big-ico"><Icon name="lock" size={32} /></div>}
+      subtitle={ready ? "Choose a strong password you don't use anywhere else." : undefined}>
       {!ready ? (
         <div className="form">
-          <p className="muted">Checking your reset link… If nothing happens, the link may have expired.</p>
+          <div className="spinner" style={{ justifyContent: "center", padding: 8 }}><span className="spin" /> Checking your reset link…</div>
+          <p className="muted small center" style={{ margin: 0 }}>If nothing happens, the link may have expired.</p>
           <Link to="/forgot-password" className="btn btn-block">Request a new link</Link>
         </div>
       ) : (
@@ -160,13 +216,23 @@ export function ResetPassword() {
           {error && <div className="alert alert-error" role="alert">{error}</div>}
           <label className="field">
             <span>New password</span>
-            <input type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            <PasswordInput value={password} onChange={setPassword} autoComplete="new-password" autoFocus />
           </label>
+          <div className="pw-meter" aria-hidden>{[0, 1, 2, 3].map((i) => <i key={i} style={{ background: i < score ? meterColor : undefined }} />)}</div>
+          <ul className="pw-rules">
+            {RULES.map((r) => (
+              <li key={r.label} className={r.test(password) ? "ok" : ""}>
+                <Icon name={r.test(password) ? "check" : "x"} size={14} strokeWidth={2.6} /> {r.label}{r.required ? "" : " (recommended)"}
+              </li>
+            ))}
+          </ul>
           <label className="field">
             <span>Confirm new password</span>
-            <input type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+            <PasswordInput value={confirm} onChange={setConfirm} autoComplete="new-password" invalid={!!confirm && confirm !== password} />
+            {!!confirm && confirm !== password && <span className="err">The passwords don't match yet.</span>}
           </label>
-          <button className="btn btn-primary btn-block" disabled={busy}>{busy ? "Saving…" : "Save password"}</button>
+          <button className="btn btn-primary btn-block" disabled={busy}>{busy ? "Saving…" : "Update password"}</button>
+          <Link to="/login" className="link center"><Icon name="arrowLeft" size={14} /> Back to sign in</Link>
         </form>
       )}
     </AuthCard>

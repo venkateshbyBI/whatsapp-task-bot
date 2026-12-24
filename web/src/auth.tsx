@@ -1,13 +1,13 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { api, ApiError, Me, sb, setUnauthorizedHandler } from "./api";
+import { api, ApiError, Me, sb, setRemember, setUnauthorizedHandler } from "./api";
 
 interface AuthState {
   session: Session | null;
   me: Me | null;
   loading: boolean;
   error: string | null;
-  signIn: (email: string, password: string) => Promise<void>;
+  signIn: (email: string, password: string, remember?: boolean) => Promise<void>;
   signOut: () => Promise<void>;
   refreshMe: () => Promise<void>;
 }
@@ -49,8 +49,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => sub.subscription.unsubscribe();
   }, [loadMe]);
 
-  const signIn = async (email: string, password: string) => {
+  const signIn = async (email: string, password: string, remember = true) => {
     setError(null);
+    setRemember(remember);
     const { data, error: err } = await sb().auth.signInWithPassword({ email: email.trim(), password });
     if (err) throw new Error(err.message === "Invalid login credentials" ? "Wrong email or password." : err.message);
     setSession(data.session);

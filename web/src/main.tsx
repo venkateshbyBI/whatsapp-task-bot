@@ -13,15 +13,21 @@ import { TaskNew } from "./pages/TaskNew";
 import { TaskDetail } from "./pages/TaskDetail";
 import { Monitoring } from "./pages/Monitoring";
 import { Reports } from "./pages/Reports";
-import { Clients, Employees, Settings, Team } from "./pages/Admin";
+import { Clients } from "./pages/Clients";
+import { Employees } from "./pages/Employees";
+import { Team } from "./pages/Team";
+import { Settings } from "./pages/Settings";
+import { Profile } from "./pages/Profile";
+import { AccessDenied, NotFound } from "./pages/Status";
+import { ThemeProvider } from "./theme";
 import "./styles.css";
 
 function Protected({ allow, children }: { allow?: boolean; children: JSX.Element }) {
   const { me, loading } = useAuth();
   const loc = useLocation();
   if (loading) return <div className="center-page"><Spinner /></div>;
-  if (!me) return <Navigate to="/login" replace state={{ from: loc.pathname }} />;
-  if (allow === false) return <Navigate to="/" replace />;
+  if (!me) return <Navigate to="/login" replace state={{ from: loc.pathname + loc.search }} />;
+  if (allow === false) return <AccessDenied />;
   return children;
 }
 
@@ -44,8 +50,9 @@ function AppRoutes() {
         <Route path="clients" element={<Protected allow={p?.manage_clients}><Clients /></Protected>} />
         <Route path="employees" element={<Protected allow={p?.manage_employees}><Employees /></Protected>} />
         <Route path="settings" element={<Protected allow={p?.view_settings}><Settings /></Protected>} />
+        <Route path="profile" element={<Profile />} />
+        <Route path="*" element={<NotFound />} />
       </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }
@@ -60,8 +67,8 @@ function Boot() {
       } else setState("ready");
     }).catch((e: Error) => setState(e.message));
   }, []);
-  if (state === "loading") return <div className="center-page"><Spinner label="Starting…" /></div>;
-  if (state !== "ready") return <div className="center-page"><img src="/foresight-logo.png" alt="Foresight Consulting" className="auth-logo" /><ErrorBox error={state} onRetry={() => location.reload()} /></div>;
+  if (state === "loading") return <div className="center-page"><img src="/foresight-mark.png" alt="" className="auth-logo-mark" /><Spinner label="Starting…" /></div>;
+  if (state !== "ready") return <div className="center-page"><img src="/foresight-mark.png" alt="Foresight Consulting" className="auth-logo-mark" /><ErrorBox error={state} onRetry={() => location.reload()} /></div>;
   return (
     <BrowserRouter>
       <ToastProvider>
@@ -73,4 +80,4 @@ function Boot() {
   );
 }
 
-createRoot(document.getElementById("root")!).render(<StrictMode><Boot /></StrictMode>);
+createRoot(document.getElementById("root")!).render(<StrictMode><ThemeProvider><Boot /></ThemeProvider></StrictMode>);

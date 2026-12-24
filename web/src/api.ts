@@ -141,9 +141,36 @@ export function sb(): SupabaseClient {
     throw new Error("Login is not configured yet (SUPABASE_PUBLISHABLE_KEY is missing on the server).");
   }
   supabase = createClient(c.supabase_url, c.supabase_publishable_key, {
-    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storage: sessionStore },
   });
   return supabase;
+}
+
+// "Remember me": keep the login in localStorage (survives closing the browser) or only in
+// sessionStorage (ends with the tab). Purely client-side; the backend is unaffected.
+const REMEMBER_KEY = "ft-remember";
+function safe<T>(fn: () => T, fallback: T): T { try { return fn(); } catch { return fallback; } }
+export function getRemember(): boolean { return safe(() => localStorage.getItem(REMEMBER_KEY) !== "0", true); }
+export function setRemember(v: boolean) { safe(() => localStorage.setItem(REMEMBER_KEY, v ? "1" : "0"), undefined); }
+const sessionStore = {
+  getItem: (k: string) => safe(() => localStorage.getItem(k) ?? sessionStorage.getItem(k), null),
+  setItem: (k: string, v: string) => safe(() => {
+    if (getRemember()) { localStorage.setItem(k, v); sessionStorage.removeItem(k); }
+    else { sessionStorage.setItem(k, v); localStorage.removeItem(k); }
+  }, undefined),
+  removeItem: (k: string) => safe(() => { localStorage.removeItem(k); sessionStorage.removeItem(k); }, undefined),
+};
+
+/** Public readiness probe served by the backend (outside /api). Read-only. */
+export async function healthReady(): Promise<{ ok: boolean; status: number; body: Record<string, unknown> | null }> {
+  try {
+    const r = await fetch("/health/ready");
+    let body: Record<string, unknown> | null = null;
+    try { body = await r.json(); } catch { /* not JSON */ }
+    return { ok: r.ok, status: r.status, body };
+  } catch {
+    return { ok: false, status: 0, body: null };
+  }
 }
 
 export class ApiError extends Error {

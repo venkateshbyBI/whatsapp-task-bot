@@ -1,6 +1,6 @@
 """Export or submit the WhatsApp message templates defined in app/messages.py.
 
-  python -m scripts.templates export            # writes templates/whatsapp_templates.json
+  python -m scripts.templates export            # writes backend/whatsapp_templates/whatsapp_templates.json
   python -m scripts.templates submit --dry-run  # shows what would be sent to Meta
   python -m scripts.templates submit            # creates templates in your WABA (uses .env.<APP_ENV>)
   python -m scripts.templates status            # lists templates and their approval status
@@ -16,7 +16,7 @@ import httpx
 
 from app.messages import TEMPLATES
 
-OUT = pathlib.Path(__file__).resolve().parents[1] / "templates" / "whatsapp_templates.json"
+OUT = pathlib.Path(__file__).resolve().parents[1] / "whatsapp_templates" / "whatsapp_templates.json"
 
 
 def definitions() -> list[dict]:

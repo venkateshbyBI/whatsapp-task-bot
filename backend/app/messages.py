@@ -1,6 +1,6 @@
 """All user-facing wording and the WhatsApp template definitions (single source of truth).
 
-Templates are UTILITY category, language 'en'. templates/whatsapp_templates.json is generated
+Templates are UTILITY category, language 'en'. backend/whatsapp_templates/whatsapp_templates.json is generated
 from TEMPLATES (python -m scripts.export_templates) and is what you submit in WhatsApp Manager.
 """
 from __future__ import annotations

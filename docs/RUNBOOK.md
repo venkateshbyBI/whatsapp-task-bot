@@ -26,12 +26,12 @@ git push
 1. https://supabase.com/dashboard → **New project** → name `wa-task-bot-test`, region **Mumbai
    (ap-south-1)**, generate a strong DB password (store it in your password manager), plan **Free**.
 2. **SQL Editor → New query**, paste and **Run** each file in this exact order:
-   1. `sql/001_extensions.sql`
-   2. `sql/002_schema.sql`
-   3. `sql/003_functions.sql`
-   4. `sql/004_views.sql`
-   5. `sql/005_security.sql`
-   6. `sql/seed_test.sql` (edit the 5 numbers first: your Meta test recipients, digits only, e.g. `919876543210`)
+   1. `backend/database/migrations/001_extensions.sql`
+   2. `backend/database/migrations/002_schema.sql`
+   3. `backend/database/migrations/003_functions.sql`
+   4. `backend/database/migrations/004_views.sql`
+   5. `backend/database/migrations/005_security.sql`
+   6. `backend/database/seeds/seed_test.sql` (edit the 5 numbers first: your Meta test recipients, digits only, e.g. `919876543210`)
    All files are re-runnable.
 3. Check: **Table Editor → employees** shows your 5 people.
 4. **Project Settings → API Keys**: copy the **Project URL** → `SUPABASE_URL`, and a **Secret key**
@@ -48,16 +48,16 @@ Steps 7 (Vault + cron) come after Railway, because they need the Railway URL.
 ```powershell
 cd C:\Users\fores\Desktop\WA_I\whatsapp-task-bot-new
 .venv\Scripts\activate
-pip install -r requirements-dev.txt
+pip install -r backend/requirements-dev.txt
 copy .env.test.example .env.test       # then fill in the values in VS Code
-uvicorn app.main:app --reload
+uvicorn app.main:app --app-dir backend --reload
 ```
 
 - http://127.0.0.1:8000/health → `{"status":"ok"}`
 - http://127.0.0.1:8000/health/ready → `"database":"ok"` (Supabase connection works)
 - http://127.0.0.1:8000/docs → interactive API page
 
-Unit tests (no database needed): `pytest tests/test_unit.py`
+Unit tests (no database needed): `pytest backend/tests/test_unit.py`
 
 To try the flow before Meta is connected, set `DRY_RUN=true` and use **POST /admin/inbound-text**
 in `/docs` (header `X-Admin-Token`). Messages are printed to the terminal instead of sent.
@@ -98,10 +98,10 @@ restart policy. Updating later: `git push` → Railway redeploys automatically.
 
 ## 6. Templates (needed for messages outside the 24h window)
 
-Submit the 4 UTILITY templates from `templates/whatsapp_templates.json`, either:
+Submit the 4 UTILITY templates from `backend/whatsapp_templates/whatsapp_templates.json`, either:
 
-- **Script** (uses your local `.env.test`): `python -m scripts.templates submit` then
-  `python -m scripts.templates status` until all show `APPROVED`, or
+- **Script** (uses your local `.env.test`): `cd backend; python -m scripts.templates submit` then
+  `cd backend; python -m scripts.templates status` until all show `APPROVED`, or
 - **WhatsApp Manager → Message templates → Create template**: Category **Utility**, name and body
   exactly as in docs/MESSAGES.md, language **English (en)**, add the sample values.
 
@@ -113,9 +113,9 @@ automatically), or set `TEMPLATE_MODE=never` temporarily.
 ## 7. Scheduler: Supabase Vault + pg_cron
 
 1. Generate `CRON_SECRET` (already in Railway). In Supabase **SQL Editor**, open
-   `sql/vault_secrets.sql`, replace the URL with your Railway URL and the secret with `CRON_SECRET`,
+   `backend/database/setup/vault_secrets.sql`, replace the URL with your Railway URL and the secret with `CRON_SECRET`,
    **Run**, then close the tab **without saving**.
-2. Run `sql/006_cron.sql`.
+2. Run `backend/database/migrations/006_cron.sql`.
 3. Check after 5–10 minutes:
    ```sql
    select jobname, schedule, active from cron.job;

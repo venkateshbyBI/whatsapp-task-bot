@@ -1,4 +1,4 @@
-"""Client outlets, login accounts and the 131047 template resend (sql/009).
+"""Client outlets, login accounts and the 131047 template resend (database/migrations/009).
 
 Real Postgres with every migration; only Meta's Graph API and Supabase Auth are faked.
 """

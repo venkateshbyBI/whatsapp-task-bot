@@ -16,11 +16,11 @@ Login → Dashboard → Create task (client, title, assignee, start, due, priori
 
 | Area | Files |
 |---|---|
-| Database | `sql/008_task_management.sql` (re-runnable, additive): Manager role, login email link, `clients`, task fields (client, title, description, start, due, priority, status), overdue tracking, reporting-line permissions, web functions, read-only row-level security for logged-in users |
-| Team setup | `sql/setup_foresight_team.sql` (one-time): roles, reporting lines and the first Admin's email |
-| Backend | `app/web.py` (REST API under `/api`), `app/auth.py` (Supabase Auth login check), wording and templates in `app/messages.py`, switch in `app/tasks.py`, settings in `app/config.py`, routing in `app/main.py` |
-| Web app | `web/` (React + TypeScript). The built app is committed in `web/dist`, and FastAPI serves it from the same Railway service |
-| Tests | `tests/test_web.py` (20 tests), `tests/e2e/` (local browser run with a stand-in login server) |
+| Database | `backend/database/migrations/008_task_management.sql` (re-runnable, additive): Manager role, login email link, `clients`, task fields (client, title, description, start, due, priority, status), overdue tracking, reporting-line permissions, web functions, read-only row-level security for logged-in users |
+| Team setup | `backend/database/setup/setup_foresight_team.sql` (one-time): roles, reporting lines and the first Admin's email |
+| Backend | `backend/app/web.py` (REST API under `/api`), `backend/app/auth.py` (Supabase Auth login check), wording and templates in `backend/app/messages.py`, switch in `backend/app/tasks.py`, settings in `backend/app/config.py`, routing in `backend/app/main.py` |
+| Web app | `frontend/` (React + TypeScript). The built app is committed in `frontend/dist`, and FastAPI serves it from the same Railway service |
+| Tests | `backend/tests/test_web.py` (20 tests), `backend/tests/e2e/` (local browser run with a stand-in login server) |
 
 Nothing existing was removed. The WhatsApp webhook, scheduler, retries, delivery tracking and "Done"
 replies work as before.
@@ -54,10 +54,10 @@ replies work as before.
 ## One-time setup (test project first, then production)
 
 ### 1. Supabase SQL Editor
-1. Run `sql/008_task_management.sql`, then `sql/009_client_outlets_logins.sql`. Both are safe to run again and
+1. Run `backend/database/migrations/008_task_management.sql`, then `backend/database/migrations/009_client_outlets_logins.sql`. Both are safe to run again and
    never delete data. 009 adds client outlets (brand, Swiggy ID, Zomato ID, area, city, assigned user), the
    "must change password" flag and password-reset dates for login accounts, and the WhatsApp 131047 template resend.
-2. Open `sql/setup_foresight_team.sql`, replace `REPLACE_WITH_EMAIL` with the first Admin's login email, and run it.
+2. Open `backend/database/setup/setup_foresight_team.sql`, replace `REPLACE_WITH_EMAIL` with the first Admin's login email, and run it.
 
 ### 2. Supabase → Authentication
 1. **Sign In / Providers → Email:** keep it enabled, and turn **off** "Allow new users to sign up". Only Admins create logins.
@@ -81,7 +81,7 @@ Submit the two new UTILITY templates:
 - `task_assignment_v2`: adds Client and Due.
 - `task_escalation_v2`: adds Client, Status and Elapsed time.
 
-The text is in `templates/whatsapp_templates.json`, or run `python -m scripts.templates submit`. The two reminder templates (`*_v2`) are unchanged. Templates are only used when the person hasn't messaged the bot in the last 24 hours.
+The text is in `backend/whatsapp_templates/whatsapp_templates.json`, or run `cd backend; python -m scripts.templates submit`. The two reminder templates (`*_v2`) are unchanged. Templates are only used when the person hasn't messaged the bot in the last 24 hours.
 
 **Once all four `*_v2` templates show Active in WhatsApp Manager, set `TEMPLATE_MODE=auto` in Railway.** With
 `TEMPLATE_MODE=never`, anyone who hasn't messaged the number in the last 24 hours gets nothing (Meta error 131047).
@@ -147,8 +147,8 @@ pending | completed | cancelled), `client_id`, `assignee_id`, `creator_id`, `pri
 # backend tests (needs a throwaway local Postgres, never Supabase)
 $env:TEST_DATABASE_URL="postgresql://postgres:pg@localhost/ftm_test"; python -m pytest -q
 
-# web app: edit web/src, then rebuild and commit web/dist
-cd web; npm install; npm run build
+# web app: edit frontend/src, then rebuild and commit frontend/dist
+cd frontend; npm install; npm run build
 ```
 
 `npm run dev` serves the app on :5173 and forwards `/api` to a backend on :8000.

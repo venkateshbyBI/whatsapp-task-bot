@@ -2,7 +2,7 @@
 
 Every route except /api/public-config needs a Supabase login token (Authorization: Bearer ...).
 The backend resolves the login to an employee and passes that employee's id to Postgres functions
-(sql/008_task_management.sql), which apply the role and reporting-line rules. The browser never gets
+(backend/database/migrations/008_task_management.sql), which apply the role and reporting-line rules. The browser never gets
 the server key and cannot write to the database directly.
 """
 from __future__ import annotations

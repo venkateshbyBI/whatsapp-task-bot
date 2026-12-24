@@ -19,11 +19,13 @@ from typing import Any
 import httpx
 import pytest
 
-ROOT = pathlib.Path(__file__).resolve().parents[1]
+ROOT = pathlib.Path(__file__).resolve().parents[1]          # backend/
+MIGRATIONS_DIR = ROOT / "database" / "migrations"
+SEEDS_DIR = ROOT / "database" / "seeds"
 DB_URL = os.getenv("TEST_DATABASE_URL", "")
-MIGRATIONS = ["002_schema.sql", "003_functions.sql", "004_views.sql", "005_security.sql",
-              "007_groups_and_recovery.sql", "008_task_management.sql",
-              "009_client_outlets_logins.sql", "seed_test.sql"]
+MIGRATIONS = [MIGRATIONS_DIR / f for f in (
+    "002_schema.sql", "003_functions.sql", "004_views.sql", "005_security.sql",
+    "007_groups_and_recovery.sql", "008_task_management.sql", "009_client_outlets_logins.sql")] + [SEEDS_DIR / "seed_test.sql"]
 
 ARUN, ADMIN, RAVI, PRIYA, KARTHIK = ("919800000001", "919800000002", "919800000003",
                                      "919800000004", "919800000005")
@@ -90,7 +92,7 @@ def database():
         # Supabase provides auth.uid(); a local stand-in reads the same request setting.
         conn.execute((ROOT / "tests" / "auth_stub.sql").read_text())
         for f in MIGRATIONS:
-            conn.execute((ROOT / "sql" / f).read_text())
+            conn.execute(f.read_text())
     return DB_URL
 
 @pytest.fixture

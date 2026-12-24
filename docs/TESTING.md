@@ -4,8 +4,8 @@
 
 | Suite | Needs | Command |
 |---|---|---|
-| `tests/test_unit.py` (parser, signatures, templates, config guards) | nothing | `pytest tests/test_unit.py` |
-| `tests/test_workflow.py` (full app + real SQL, Meta mocked) | an empty, throwaway PostgreSQL | `pytest` with `TEST_DATABASE_URL` set |
+| `backend/tests/test_unit.py` (parser, signatures, templates, config guards) | nothing | `pytest backend/tests/test_unit.py` |
+| `backend/tests/test_workflow.py` (full app + real SQL, Meta mocked) | an empty, throwaway PostgreSQL | `pytest` with `TEST_DATABASE_URL` set |
 
 The integration suite **wipes the database it points to**. Use a local PostgreSQL 15+ (Windows
 installer: https://www.postgresql.org/download/windows/), create an empty database `wa_pytest`, then:
@@ -17,7 +17,7 @@ pytest
 
 It refuses to run against any URL containing `supabase`.
 
-Scenario coverage (`tests/test_workflow.py`):
+Scenario coverage (`backend/tests/test_workflow.py`):
 
 | # | Scenario | Test |
 |---|---|---|
@@ -54,7 +54,7 @@ Two ways to skip the 4-hour wait (both refused in production, by the app and by 
 | 9 | `select status, completed_at from tasks where short_ref='T-000x';` | completed, timestamp |
 | 10 | simulate 245 → run scheduler | No message to anyone |
 | 11 | `select kind,status from task_notifications …` | escalation absent or cancelled |
-| 12 | `python -m scripts.send_test_webhook --url <railway-url> --from <TL> --text "TASK @Ravi X" --message-id dup1` twice | One task only |
+| 12 | `cd backend; python -m scripts.send_test_webhook --url <railway-url> --from <TL> --text "TASK @Ravi X" --message-id dup1` twice | One task only |
 | 13 | Temporarily remove Ravi from `TEST_ALLOWED_RECIPIENTS`, assign task | notification `failed`, logged in `task_activity_logs`, app keeps running |
 | 14 | `TASK @Ravi @Priya Prepare offers` | Two tasks, each person notified |
 | 15 | Give Ravi two tasks, he replies `Done` | List “Which task is done?”; pick one → only that one completes |

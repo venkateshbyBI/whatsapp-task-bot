@@ -1,7 +1,7 @@
 """Local end-to-end runner: the real FastAPI app + built web app, a local Postgres (via the same SQL
 functions the Supabase API calls) and the mock auth server. DRY_RUN: no real WhatsApp messages.
 
-    TEST_DATABASE_URL=postgresql://postgres:pg@localhost/ftm_e2e python -m tests.e2e.dev_server
+    cd backend; TEST_DATABASE_URL=postgresql://postgres:pg@localhost/ftm_e2e python -m tests.e2e.dev_server
 """
 from __future__ import annotations
 

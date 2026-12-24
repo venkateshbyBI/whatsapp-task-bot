@@ -18,10 +18,10 @@ env/
 *.egg-info/
 build/
 dist/
-!web/dist/
+!frontend/dist/
 
-# ---- web app (the built web/dist IS committed: Railway serves it without a Node build step)
-web/node_modules/
+# ---- frontend (the built frontend/dist IS committed: Railway serves it without a Node build step)
+frontend/node_modules/
 shots/
 
 # ---- editors / OS

@@ -1,4 +1,4 @@
-"""Database access. Every call goes through a Postgres function (sql/003_functions.sql).
+"""Database access. Every call goes through a Postgres function (backend/database/migrations/003_functions.sql).
 
 `Repository` only knows function names and parameters; the transport is pluggable:
 - SupabaseRpc  : production/test deployments (Supabase API, service key)

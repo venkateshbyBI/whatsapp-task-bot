@@ -5,6 +5,7 @@ APP_ENV=test|production selects the configuration. Production refuses test-only 
 from __future__ import annotations
 
 import os
+import pathlib
 from functools import lru_cache
 from typing import Literal
 
@@ -12,12 +13,15 @@ from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _APP_ENV = os.getenv("APP_ENV", "test").strip().lower()
+_REPO = pathlib.Path(__file__).resolve().parents[2]      # project root, where .env.test lives
 
 
 class Settings(BaseSettings):
-    # Later files override earlier ones; real environment variables override both.
+    # Later files override earlier ones; real environment variables override both. The project root is
+    # checked first, then the current folder, so it works when started from the root or from backend/.
     model_config = SettingsConfigDict(
-        env_file=(".env", f".env.{_APP_ENV}"), env_file_encoding="utf-8", extra="ignore"
+        env_file=(_REPO / ".env", _REPO / f".env.{_APP_ENV}", ".env", f".env.{_APP_ENV}"),
+        env_file_encoding="utf-8", extra="ignore"
     )
 
     app_env: Literal["test", "production"] = "test"

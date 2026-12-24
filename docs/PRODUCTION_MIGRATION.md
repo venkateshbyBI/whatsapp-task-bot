@@ -14,7 +14,7 @@ No code changes. You create a second Supabase project and a second Railway servi
 - [ ] **Permanent System User token** with `whatsapp_business_messaging` and
       `whatsapp_business_management`, assets: app + production WABA (RUNBOOK §5).
 - [ ] Templates re-submitted **in the production WABA** (`APP_ENV=production` locally +
-      `python -m scripts.templates submit`, or WhatsApp Manager) and all `APPROVED`.
+      `cd backend; python -m scripts.templates submit`, or WhatsApp Manager) and all `APPROVED`.
 - [ ] Check your current messaging limit in WhatsApp Manager → Insights (new numbers start limited
       for business-initiated messages; it rises with quality and volume).
 - [ ] Two-step verification PIN set on the number and stored safely (wrong PINs can lock the account).

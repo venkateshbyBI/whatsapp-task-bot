@@ -1,7 +1,7 @@
 # Message copy & WhatsApp templates
 
-Source of truth: `app/messages.py`. JSON for submission: `templates/whatsapp_templates.json`
-(regenerate with `python -m scripts.templates export`).
+Source of truth: `backend/app/messages.py`. JSON for submission: `backend/whatsapp_templates/whatsapp_templates.json`
+(regenerate with `cd backend; python -m scripts.templates export`).
 
 ## Delivery rules
 
@@ -65,7 +65,7 @@ Samples: `Ravi` · `Create beta report` · `T-0142` · `03 Dec 2026, 10:15 AM IS
 
 If Meta rejects or re-categorises a template: keep the wording transactional (no offers or
 promotional words), then submit a new version with a new name (`…_v2`) and update `TEMPLATES` in
-`app/messages.py`.
+`backend/app/messages.py`.
 
 ## Free-form copy
 

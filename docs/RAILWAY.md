@@ -4,7 +4,7 @@ Railway is the only hosting platform for this project. `railway.json` (in the re
 
 | Setting | Value |
 |---|---|
-| Start command | `sh -c "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"` |
+| Start command | `sh -c "uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port ${PORT:-8000}"` |
 | Health check | `/health` (120 s timeout) |
 | Restart policy | on failure, up to 5 retries |
 | Python | 3.11 (`.python-version`) |
@@ -19,8 +19,8 @@ Railway is the only hosting platform for this project. `railway.json` (in the re
 5. Open `https://<your-domain>/health/ready` → `{"status":"ok","database":"ok"}`.
 6. Meta → WhatsApp → Configuration → Webhook: Callback URL `https://<your-domain>/webhook`,
    Verify token = `META_VERIFY_TOKEN`, then **Verify and save** and subscribe to **messages**.
-7. Supabase: run `sql/007_groups_and_recovery.sql` once (after 002–006), then set the vault URL to
-   the Railway URL (`sql/vault_secrets.sql`) so the 5-minute timer calls Railway.
+7. Supabase: run `backend/database/migrations/007_groups_and_recovery.sql` once (after 002–006), then set the vault URL to
+   the Railway URL (`backend/database/setup/vault_secrets.sql`) so the 5-minute timer calls Railway.
 
 Railway redeploys automatically on every push to `main`.
 

@@ -13,7 +13,7 @@ Where to look first: **Railway → service → Deployments → View logs** (app)
 | Error **131030** “Recipient not in allowed list” | Test number can only message its verified recipients | Add the number in API Setup → To → Manage list (max 5) |
 | “blocked: recipient not in TEST_ALLOWED_RECIPIENTS” | App safety guard in test | Add the number to `TEST_ALLOWED_RECIPIENTS` |
 | Error **131047** re-engagement | Free-form outside 24h window | Automatic fallback to template; make sure templates are APPROVED |
-| Error **132001** template does not exist / **132000** param count | Template not approved, wrong name/language, or edited | `python -m scripts.templates status`; names/language must match `app/messages.py` |
+| Error **132001** template does not exist / **132000** param count | Template not approved, wrong name/language, or edited | `cd backend; python -m scripts.templates status`; names/language must match `backend/app/messages.py` |
 | Template rejected | Promotional wording or variable-heavy body | Keep wording transactional; resubmit as `_v2`, update `TEMPLATES` |
 | Error **131031** Business account locked | Meta restriction (verification/policy/2FA PIN) | Check WhatsApp Manager → Account overview, business verification status; contact Meta support with WABA ID |
 | Error **131026** undeliverable | Recipient not on WhatsApp / old app / blocked business | Confirm the number on WhatsApp; ask them to update the app |

@@ -28,7 +28,7 @@ from app.whatsapp import WhatsAppClient, verify_signature
 
 log = logging.getLogger("main")
 
-WEB_DIST = pathlib.Path(__file__).resolve().parents[1] / "web" / "dist"
+WEB_DIST = pathlib.Path(__file__).resolve().parents[2] / "frontend" / "dist"   # repo/frontend/dist
 # Never answered with the web app shell (e.g. /docs must stay 404 in production).
 BACKEND_ONLY = {"docs", "redoc", "openapi.json", "webhook", "trigger-reminders", "admin", "health", "api"}
 

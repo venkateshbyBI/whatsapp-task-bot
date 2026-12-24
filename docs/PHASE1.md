@@ -4,13 +4,13 @@
 
 | File | Change |
 |---|---|
-| `app/parser.py` | `@Name` then `Task: ...` on the next line no longer keeps the word "Task:" in the task text |
-| `app/tasks.py` | Group messages are processed only for groups listed in `authorized_groups` with `tasks_enabled = true`; stuck-message recovery |
-| `app/db.py`, `app/scheduler.py`, `app/config.py` | Group lookup, recovery call at the start of each scheduler run, two recovery settings |
-| `app/main.py` | `/docs`, `/redoc` and `/openapi.json` are off when `APP_ENV=production`; recovery wiring |
-| `sql/007_groups_and_recovery.sql` | New: `authorized_groups`, `get_group_config`, `whatsapp_messages.created_at`, `claim_stuck_messages` |
-| `tests/conftest.py` | Removed a stray line that stopped the suite loading; tests use the current time |
-| `tests/test_unit.py`, `tests/test_workflow.py` | 13 new tests |
+| `backend/app/parser.py` | `@Name` then `Task: ...` on the next line no longer keeps the word "Task:" in the task text |
+| `backend/app/tasks.py` | Group messages are processed only for groups listed in `authorized_groups` with `tasks_enabled = true`; stuck-message recovery |
+| `backend/app/db.py`, `backend/app/scheduler.py`, `backend/app/config.py` | Group lookup, recovery call at the start of each scheduler run, two recovery settings |
+| `backend/app/main.py` | `/docs`, `/redoc` and `/openapi.json` are off when `APP_ENV=production`; recovery wiring |
+| `backend/database/migrations/007_groups_and_recovery.sql` | New: `authorized_groups`, `get_group_config`, `whatsapp_messages.created_at`, `claim_stuck_messages` |
+| `backend/tests/conftest.py` | Removed a stray line that stopped the suite loading; tests use the current time |
+| `backend/tests/test_unit.py`, `backend/tests/test_workflow.py` | 13 new tests |
 | `railway.json`, `.python-version`, `docs/RAILWAY.md` | New; Railway deployment |
 | `render.yaml` and Render wording in the docs | Removed |
 
@@ -18,7 +18,7 @@ No existing API route, table or column was changed or removed.
 
 ## Supabase migration
 
-Run `sql/007_groups_and_recovery.sql` once in the SQL Editor (re-runnable). It adds the
+Run `backend/database/migrations/007_groups_and_recovery.sql` once in the SQL Editor (re-runnable). It adds the
 `authorized_groups` table and the recovery function. Existing rows in `whatsapp_messages` are never replayed.
 
 Manage groups without code (Table Editor, or SQL):

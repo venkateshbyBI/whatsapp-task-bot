@@ -208,8 +208,9 @@ def test_escalation_goes_to_creator_with_status(web, seeds, graph):
     set_times("T-0001", created_min_ago=241, start_min_ago=241)
     run_scheduler(web)
     run_scheduler(web)
-    esc = [m for m in graph.to(MUKESH) if m["type"] == "text"]
+    esc = [m for m in graph.to(MUKESH) if m["type"] == "text" and "not been completed" in m["text"]["body"]]
     assert len(esc) == 1
+    assert any("Task assigned to Ravi" in m["text"]["body"] for m in graph.to(MUKESH))   # assigner confirmation
     body = esc[0]["text"]["body"]
     assert body.startswith("Hi Mukesh,\n\nTask assigned to Ravi has not been completed within the expected time.")
     assert "Client: Seeds Lifestyle" in body and "Task Status: In Progress" in body and "Elapsed Time: 4 hours" in body
@@ -350,7 +351,7 @@ def test_monitoring_lists_reminders_and_escalations(web, seeds):
     assert rows[0]["wa_message_id"]
     assert web.get("/api/notifications?kind=reminder", headers=h(PRIYA)).json()["total"] == 0
     detail = web.get(f"/api/tasks/{rows[0]['task']['id']}", headers=h(ARUN)).json()
-    assert [n["kind"] for n in detail["notifications"]] == ["assignment", "reminder_1"]
+    assert [n["kind"] for n in detail["notifications"]] == ["assignment", "assignment_confirmation", "reminder_1"]
     assert any(m["direction"] == "outbound" for m in detail["messages"])
 
 
@@ -459,3 +460,30 @@ def test_reminders_page_completions_filter(web, seeds, graph):
     web.post(f"/api/tasks/{t['id']}/status", headers=h(RAVI), json={"status": "completed"})
     rows = web.get("/api/notifications?kind=completion", headers=h(ADMIN)).json()["rows"]
     assert sorted(r["kind"] for r in rows) == ["completion_creator", "completion_manager"]
+
+
+# ------------------------------------------------------------------ assigner confirmation (011)
+def test_assigner_gets_confirmation_but_not_for_self_assigned(web, seeds, graph):
+    create(web, ARUN, RAVI, seeds)
+    [m] = graph.to(ARUN)
+    assert m["type"] == "template" and m["template"]["name"] == "task_assigned_confirmation_v1"
+    params = [p["text"] for c in m["template"]["components"] for p in c["parameters"]]
+    assert params[0] == "Arun" and params[1] == "Ravi" and params[-1] == "T-0001"
+    graph.sent.clear()
+    create(web, ARUN, ARUN, seeds, title="My own task")
+    assert len(graph.to(ARUN)) == 1                                  # only the assignment itself, no confirmation
+
+
+def test_every_stage_goes_out_in_order(web, seeds, graph):
+    """Assignment, reminders 1-3 and escalation each reach the right person exactly once."""
+    create(web, ARUN, RAVI, seeds)
+    for minutes in (61, 121, 181, 241):
+        set_times("T-0001", created_min_ago=minutes, start_min_ago=minutes)
+        run_scheduler(web)
+    run_scheduler(web)                                              # extra run sends nothing new
+    kinds = sql("select kind, status, recipient_number from task_notifications order by created_at")
+    assert [(k, s) for k, s, _ in kinds] == [("assignment", "sent"), ("assignment_confirmation", "sent"),
+                                           ("reminder_1", "sent"), ("reminder_2", "sent"),
+                                           ("reminder_3", "sent"), ("escalation", "sent")]
+    to = {k: n for k, _, n in kinds}
+    assert to["reminder_3"] == RAVI and to["escalation"] == ARUN

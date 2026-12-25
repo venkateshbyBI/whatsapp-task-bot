@@ -50,6 +50,13 @@ TEMPLATES: dict[str, TemplateDef] = {
         example=("Arun", "Ravi", "Seeds Lifestyle", "Create beta report", "T-0142", "In Progress", "4 hours",
                  "Ravi"),
     ),
+    "assignment_confirmation": TemplateDef(
+        name="task_assigned_confirmation_v1",
+        body=("Hi {{1}}, your task has been assigned to {{2}}.\n\n"
+              "Client: {{3}}\nTask: {{4}}\nDue: {{5}}\nRef: {{6}}\n\n"
+              "You will get a message when it is completed."),
+        example=("Arun", "Ravi", "Seeds Lifestyle", "Create beta report", "21-12-2026 05:00 PM", "T-0142"),
+    ),
     "completion": TemplateDef(
         name="task_completed_v1",
         body=("Hi {{1}}, a task has been completed.\n\n"
@@ -170,6 +177,13 @@ def build_notification(kind: str, notif: dict, tz: str) -> Outgoing:
         status = STATUS_LABELS.get(task.get("display_status") or task.get("progress") or "pending", "Pending")
         p = [name, assignee["name"], _client(task) or "-", what, ref, status, _elapsed(task), assignee["name"]]
         return Outgoing(t, p, escalation_text(task, name))
+    if kind == "assignment_confirmation":
+        t = TEMPLATES["assignment_confirmation"]
+        due = _due(task, tz)
+        due_s = f"{due[0]} {due[1]}" if due else "-"
+        name = recipient.get("name") or assigner["name"]
+        p = [name, assignee["name"], _client(task) or "-", what, due_s, ref]
+        return Outgoing(t, p, assignment_confirmation_text(name, task, due_s))
     if kind == "completion_ack":
         return Outgoing(None, [], completion_ack(ref, what))
     if kind in ("completion_creator", "completion_manager"):
@@ -184,6 +198,15 @@ def build_notification(kind: str, notif: dict, tz: str) -> Outgoing:
 
 
 # ---------------------------------------------------------------- free-form replies
+def assignment_confirmation_text(recipient_name: str, task: dict, due: str) -> str:
+    lines = [f"Hi {recipient_name},", "", f"✅ Task assigned to {task['assignee']['name']}.", ""]
+    if _client(task):
+        lines.append(f"Client: {_client(task)}")
+    lines += [f"Task: {_title(task)}", f"Due: {due}", f"Ref: {task['short_ref']}", "",
+              "You will get a message when it is completed."]
+    return "\n".join(lines)
+
+
 def completion_notice_text(recipient_name: str, by: str, task: dict, when: str) -> str:
     lines = [f"Hi {recipient_name},", "", "✅ A task has been completed.", "", f"Completed by: {by}"]
     if _client(task):

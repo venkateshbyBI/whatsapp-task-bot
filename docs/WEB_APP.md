@@ -54,7 +54,7 @@ replies work as before.
 ## One-time setup (test project first, then production)
 
 ### 1. Supabase SQL Editor
-1. Run `backend/database/migrations/008_task_management.sql`, then `009_client_outlets_logins.sql`, then `010_completion_notices.sql`. Both are safe to run again and
+1. Run `backend/database/migrations/008_task_management.sql`, then `009_client_outlets_logins.sql`, then `010_completion_notices.sql`, then `011_assignment_confirmation.sql`. Both are safe to run again and
    never delete data. 009 adds client outlets (brand, Swiggy ID, Zomato ID, area, city, assigned user), the
    "must change password" flag and password-reset dates for login accounts, and the WhatsApp 131047 template resend.
 2. Open `backend/database/setup/setup_foresight_team.sql`, replace `REPLACE_WITH_EMAIL` with the first Admin's login email, and run it.
@@ -83,7 +83,7 @@ Submit the two new UTILITY templates:
 
 The text is in `backend/whatsapp_templates/whatsapp_templates.json`, or run `cd backend; python -m scripts.templates submit`. The two reminder templates (`*_v2`) are unchanged. Templates are only used when the person hasn't messaged the bot in the last 24 hours.
 
-**Once all five templates (the four `*_v2` and `task_completed_v1`) show Active in WhatsApp Manager, set `TEMPLATE_MODE=auto` in Railway.**
+**Once all six templates (the four `*_v2`, `task_completed_v1` and `task_assigned_confirmation_v1`) show Active in WhatsApp Manager, set `TEMPLATE_MODE=auto` in Railway.**
 
 **Completion messages (010):** when a task is completed, its creator and the assignee's reporting manager get a WhatsApp
 "task completed" message (never the person who completed it, and nobody twice). They show under Reminders & escalations → Completions. With

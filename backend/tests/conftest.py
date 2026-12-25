@@ -25,7 +25,7 @@ SEEDS_DIR = ROOT / "database" / "seeds"
 DB_URL = os.getenv("TEST_DATABASE_URL", "")
 MIGRATIONS = [MIGRATIONS_DIR / f for f in (
     "002_schema.sql", "003_functions.sql", "004_views.sql", "005_security.sql",
-    "007_groups_and_recovery.sql", "008_task_management.sql", "009_client_outlets_logins.sql", "010_completion_notices.sql")] + [SEEDS_DIR / "seed_test.sql"]
+    "007_groups_and_recovery.sql", "008_task_management.sql", "009_client_outlets_logins.sql", "010_completion_notices.sql", "011_assignment_confirmation.sql")] + [SEEDS_DIR / "seed_test.sql"]
 
 ARUN, ADMIN, RAVI, PRIYA, KARTHIK = ("919800000001", "919800000002", "919800000003",
                                      "919800000004", "919800000005")

@@ -111,6 +111,9 @@ class Repository:
         return await self._call("claim_notification", p_notification_id=notification_id,
                                 p_now=now_utc(), p_lease_seconds=lease_seconds)
 
+    async def queue_assignment_confirmation(self, task_id: str) -> str | None:
+        return await self._call("queue_assignment_confirmation", p_task_id=task_id)
+
     async def still_valid(self, notification_id: str) -> bool:
         return bool(await self._call("notification_still_valid", p_notification_id=notification_id))
 

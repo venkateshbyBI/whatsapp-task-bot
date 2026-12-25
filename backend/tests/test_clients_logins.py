@@ -131,7 +131,8 @@ def test_131047_respects_template_mode_never(make_client, graph):
     assert first["type"] == "text"
     post_webhook(client, status_payload(first["wa_id"], "failed", 131047))
     assert len(graph.to(RAVI)) == 1
-    n = client.get("/api/notifications", headers=h(ADMIN)).json()["rows"][0]
+    rows = client.get("/api/notifications", headers=h(ADMIN)).json()["rows"]
+    n = next(r for r in rows if r["kind"] == "assignment")
     assert n["status"] == "failed" and "131047" in n["last_error"]
 
 

@@ -87,6 +87,29 @@
     ]
   },
   {
+    "name": "task_assigned_confirmation_v1",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Hi {{1}}, your task has been assigned to {{2}}.\n\nClient: {{3}}\nTask: {{4}}\nDue: {{5}}\nRef: {{6}}\n\nYou will get a message when it is completed.",
+        "example": {
+          "body_text": [
+            [
+              "Arun",
+              "Ravi",
+              "Seeds Lifestyle",
+              "Create beta report",
+              "21-12-2026 05:00 PM",
+              "T-0142"
+            ]
+          ]
+        }
+      }
+    ]
+  },
+  {
     "name": "task_completed_v1",
     "language": "en",
     "category": "UTILITY",

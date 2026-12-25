@@ -12,7 +12,7 @@ export const STATUS_LABELS: Record<string, string> = {
 };
 export const PRIORITY_LABELS: Record<Priority, string> = { low: "Low", medium: "Medium", high: "High", urgent: "Urgent" };
 export const KIND_LABELS: Record<string, string> = {
-  assignment: "Assignment", reminder_1: "Reminder 1", reminder_2: "Reminder 2", reminder_3: "Final reminder",
+  assignment: "Assignment", assignment_confirmation: "Assigner confirmation", reminder_1: "Reminder 1", reminder_2: "Reminder 2", reminder_3: "Final reminder",
   escalation: "Escalation", completion_ack: "Completion reply",
   completion_creator: "Completed (to creator)", completion_manager: "Completed (to manager)",
 };

@@ -347,6 +347,12 @@ def build_router() -> APIRouter:
             # The notification stays queued; the next scheduler run (5 min) retries it.
             log.exception("Instant notification failed for %s", res["task"]["short_ref"])
             whatsapp = "queued"
+        try:                                               # confirmation to the person who assigned it
+            confirm_id = await c.repo.queue_assignment_confirmation(res["task"]["id"])
+            if confirm_id:
+                await c.notifier.send_now(confirm_id)
+        except Exception:
+            log.exception("Assigner confirmation failed for %s", res["task"]["short_ref"])
         return {"task": res["task"], "duplicate": False, "whatsapp": whatsapp}
 
     @api.get("/tasks/{task_id}")

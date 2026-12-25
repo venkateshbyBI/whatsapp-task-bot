@@ -1,3 +1,7 @@
-# Railway installs Python packages from this file at the project root.
-# The real list lives in backend/requirements.txt.
--r backend/requirements.txt
+fastapi==0.165.0
+uvicorn[standard]==0.55.0
+httpx==0.28.1
+supabase==2.34.1
+pydantic-settings==2.16.3
+python-dotenv==1.2.4
+tzdata>=2024.1

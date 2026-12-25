@@ -371,6 +371,8 @@ def build_router() -> APIRouter:
             res = await repo.complete_task(str(task_id), actor.id, None)
             result = res.get("result")
             if result == "completed":
+                for nid in res.get("completion_notice_ids") or []:  # creator + reporting manager
+                    await ct(request).notifier.send_now(nid)
                 return res["task"]
             if result == "unauthorized":
                 raise fail("not_found")
@@ -399,7 +401,7 @@ def build_router() -> APIRouter:
         return await ct(request).repo.web_dashboard(actor.id, filters)
 
     @api.get("/notifications")
-    async def notifications(request: Request, kind: Literal["all", "reminder", "escalation", "assignment"] = "all",
+    async def notifications(request: Request, kind: Literal["all", "reminder", "escalation", "assignment", "completion"] = "all",
                             status: Literal["queued", "sending", "sent", "delivered", "read", "failed",
                                             "cancelled", "skipped"] | None = None,
                             task_id: UUID | None = None, date_from: date | None = None, date_to: date | None = None,

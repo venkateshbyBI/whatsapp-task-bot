@@ -85,5 +85,28 @@
         }
       }
     ]
+  },
+  {
+    "name": "task_completed_v1",
+    "language": "en",
+    "category": "UTILITY",
+    "components": [
+      {
+        "type": "BODY",
+        "text": "Hi {{1}}, a task has been completed.\n\nCompleted by: {{2}}\nClient: {{3}}\nTask: {{4}}\nRef: {{5}}\nCompleted at: {{6}}\n\nNo action is needed.",
+        "example": {
+          "body_text": [
+            [
+              "Arun",
+              "Ravi",
+              "Seeds Lifestyle",
+              "Create beta report",
+              "T-0142",
+              "21-12-2026 04:35 PM"
+            ]
+          ]
+        }
+      }
+    ]
   }
 ]

@@ -106,27 +106,20 @@ a { color: var(--blue); }
 .nav-item.active { color: #fff; background: var(--grad-brand); box-shadow: 0 8px 22px rgba(241, 90, 36, .30); }
 .nav-item.active svg { opacity: 1; }
 .nav-label { overflow: hidden; text-overflow: ellipsis; }
-.sidebar-foot { border-top: 1px solid var(--line); padding: 12px; display: flex; flex-direction: column; gap: 4px; }
-.user-chip { display: flex; gap: 10px; align-items: center; padding: 8px; border-radius: 12px; text-decoration: none; color: inherit; }
-.user-chip:hover { background: var(--surface-hover); }
 .avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--grad-brand); color: #fff; display: grid; place-items: center;
   font-weight: 750; font-size: 13px; flex-shrink: 0; box-shadow: 0 4px 14px rgba(241, 90, 36, .3); }
 .avatar.lg { width: 76px; height: 76px; font-size: 26px; }
 .avatar.sm { width: 28px; height: 28px; font-size: 11px; }
 .avatar.blue { background: var(--grad-cool); box-shadow: 0 4px 14px rgba(67, 139, 250, .3); }
-.user-meta { min-width: 0; }
-.user-name { font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.user-role { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .collapse-btn { position: absolute; right: -13px; top: 28px; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--line-strong);
   background: var(--surface-solid); color: var(--text-2); display: grid; place-items: center; cursor: pointer; box-shadow: var(--shadow); }
 .collapse-btn:hover { color: var(--orange); }
 
 .shell.mini .sidebar { width: var(--sidebar-mini); }
-.shell.mini .brand-text, .shell.mini .nav-label, .shell.mini .nav-section, .shell.mini .user-meta, .shell.mini .panel-label { display: none; }
+.shell.mini .brand-text, .shell.mini .nav-label, .shell.mini .nav-section, .shell.mini .panel-label { display: none; }
 .shell.mini .brand { justify-content: center; padding-left: 0; padding-right: 0; }
 .shell.mini .nav-item { justify-content: center; padding: 11px 0; }
-.shell.mini .user-chip { justify-content: center; }
-.shell.mini .collapse-btn svg { transform: rotate(180deg); }
+.shell.mini .shell.mini .collapse-btn svg { transform: rotate(180deg); }
 
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .topbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 12px; padding: 12px 28px; min-height: 64px;
@@ -570,11 +563,10 @@ input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--orange);
 @media (max-width: 1024px) {
   .shell:not(.force-full) .sidebar { width: var(--sidebar-mini); }
   .shell:not(.force-full) .brand-text, .shell:not(.force-full) .nav-label, .shell:not(.force-full) .nav-section,
-  .shell:not(.force-full) .user-meta, .shell:not(.force-full) .panel-label { display: none; }
+  .shell:not(.force-full) .panel-label { display: none; }
   .shell:not(.force-full) .brand { justify-content: center; padding-left: 0; padding-right: 0; }
   .shell:not(.force-full) .nav-item { justify-content: center; padding: 11px 0; }
-  .shell:not(.force-full) .user-chip { justify-content: center; }
-  .collapse-btn { display: none; }
+  .shell:not(.force-full)   .collapse-btn { display: none; }
   .hero { grid-template-columns: 1fr; }
   .hero-3d { min-height: 190px; }
   .g-dash { grid-template-columns: minmax(0, 1fr); }
@@ -586,12 +578,10 @@ input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--orange);
 @media (max-width: 760px) {
   .sidebar { position: fixed; left: 0; top: 0; width: 280px !important; transform: translateX(-105%); box-shadow: var(--shadow-lg); }
   .nav-open .sidebar { transform: none; }
-  .shell .brand-text, .shell .nav-label, .shell .nav-section, .shell .user-meta, .shell .panel-label { display: revert !important; }
+  .shell .brand-text, .shell .nav-label, .shell .nav-section, .shell .panel-label { display: revert !important; }
   .shell .nav-item { justify-content: flex-start !important; padding: 11px 12px !important; }
   .shell .brand { justify-content: flex-start !important; padding: 20px 18px 16px !important; }
-  .shell .user-chip { justify-content: flex-start !important; }
-  .shell .user-meta { display: block !important; }
-  .nav-open .scrim { display: block; position: fixed; inset: 0; background: rgba(5, 10, 20, .5); backdrop-filter: blur(2px); z-index: 35; }
+  .shell   .shell   .nav-open .scrim { display: block; position: fixed; inset: 0; background: rgba(5, 10, 20, .5); backdrop-filter: blur(2px); z-index: 35; }
   .topbar .menu-btn { display: inline-grid; }
   .topbar { padding: 10px 14px; gap: 10px; }
   .topbar-mark { display: block; }

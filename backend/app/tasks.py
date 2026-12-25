@@ -219,6 +219,8 @@ class InboundService:
         if result == "completed":
             if res.get("ack_notification_id"):
                 await self.notifier.send_now(res["ack_notification_id"])
+            for nid in res.get("completion_notice_ids") or []:      # creator + reporting manager
+                await self.notifier.send_now(nid)
             return task_id
         if result == "unauthorized":
             await self._reply(inbound, M.unauthorized_complete(ref, (t.get("assignee") or {}).get("name", "someone else")))

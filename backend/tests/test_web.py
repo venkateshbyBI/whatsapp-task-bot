@@ -238,7 +238,9 @@ def test_web_completion_stops_everything_without_whatsapp_ack(web, seeds, graph)
 
     r = web.post(f"/api/tasks/{t['id']}/status", headers=h(RAVI), json={"status": "completed"})
     assert r.status_code == 200 and r.json()["status"] == "completed" and r.json()["completed_at"]
+    assert [m["to"] for m in graph.sent] == [ARUN]                            # creator (also Ravi's TL) told once
     assert web.post(f"/api/tasks/{t['id']}/status", headers=h(RAVI), json={"status": "in_progress"}).status_code == 409
+    graph.sent.clear()
     set_times("T-0001", created_min_ago=400, start_min_ago=400)
     run_scheduler(web)
     assert graph.sent == []                                                   # no reminder, no escalation, no ack
@@ -414,3 +416,46 @@ def test_csv_export_neutralises_formulas(web, seeds):
     create(web, ARUN, RAVI, seeds, title="=HYPERLINK(\"http://x\")")
     text = web.get("/api/tasks/export.csv", headers=h(ARUN)).text
     assert "'=HYPERLINK" in text
+
+
+# ------------------------------------------------------------------ completion notices (010)
+def _body(m: dict) -> str:
+    if m.get("type") == "template":
+        return " ".join(p["text"] for c in m["template"]["components"] for p in c["parameters"])
+    return m["text"]["body"]
+
+
+def test_completion_tells_creator_and_reporting_manager(web, seeds, graph):
+    t = create(web, ADMIN, RAVI, seeds)["task"]                    # Admin creates, Ravi (TL Arun) does it
+    graph.sent.clear()
+    r = web.post(f"/api/tasks/{t['id']}/status", headers=h(RAVI), json={"status": "completed"})
+    assert r.status_code == 200
+    assert sorted(m["to"] for m in graph.sent) == sorted([ADMIN, ARUN])      # never Ravi himself
+    for m in graph.sent:
+        assert "Ravi" in _body(m) and "T-0001" in _body(m)
+    kinds = dict(sql("select kind, status from task_notifications where task_id = %s and kind like 'completion%%'", t["id"]))
+    assert kinds == {"completion_creator": "sent", "completion_manager": "sent"}
+
+
+def test_whatsapp_done_sends_ack_and_one_notice(web, seeds, graph):
+    create(web, ARUN, RAVI, seeds)                                  # creator Arun is also Ravi's TL
+    graph.sent.clear()
+    post_webhook(web, text_payload(RAVI, "Done"))
+    assert graph.to(RAVI)[-1]["text"]["body"].startswith("Task completed successfully")
+    [m] = graph.to(ARUN)
+    assert "Ravi" in _body(m) and "T-0001" in _body(m)
+    assert m["type"] == "text" or m["template"]["name"] == "task_completed_v1"   # template outside the 24h window
+
+
+def test_manager_completing_does_not_notify_themselves(web, seeds, graph):
+    t = create(web, ARUN, RAVI, seeds)["task"]
+    graph.sent.clear()
+    assert web.post(f"/api/tasks/{t['id']}/status", headers=h(ARUN), json={"status": "completed"}).status_code == 200
+    assert graph.sent == []                                        # Arun is creator and TL and did it himself
+
+
+def test_reminders_page_completions_filter(web, seeds, graph):
+    t = create(web, ADMIN, RAVI, seeds)["task"]
+    web.post(f"/api/tasks/{t['id']}/status", headers=h(RAVI), json={"status": "completed"})
+    rows = web.get("/api/notifications?kind=completion", headers=h(ADMIN)).json()["rows"]
+    assert sorted(r["kind"] for r in rows) == ["completion_creator", "completion_manager"]

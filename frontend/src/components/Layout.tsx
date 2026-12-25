@@ -87,7 +87,6 @@ function ProfileMenu() {
 
 export function Layout() {
   const me = useMe();
-  const { signOut } = useAuth();
   const nav = useNavigate();
   const loc = useLocation();
   const outlet = useOutlet();
@@ -132,18 +131,6 @@ export function Layout() {
           {p.manage_employees && <Item to="/employees" icon="people">Employees</Item>}
           {p.view_settings && <Item to="/settings" icon="settings">System settings</Item>}
         </nav>
-        <div className="sidebar-foot">
-          <NavLink to="/profile" className="user-chip" title="My profile">
-            <Avatar name={me.name} />
-            <div className="user-meta">
-              <div className="user-name">{me.name}</div>
-              <div className="user-role">{me.role_label}{me.designation && me.designation !== me.role_label ? ` · ${me.designation}` : ""}</div>
-            </div>
-          </NavLink>
-          <button className="nav-item logout" title="Log out" onClick={async () => { await signOut(); nav("/login"); }}>
-            <Icon name="logout" /> <span className="nav-label">Log out</span>
-          </button>
-        </div>
       </aside>
       <div className="main">
         <header className="topbar">

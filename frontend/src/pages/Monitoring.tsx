@@ -7,7 +7,7 @@ import { DeliverySteps } from "../components/task-parts";
 import { CountUp, Drawer, Empty, ErrorBox, PageHeader, Pager, SkeletonRows, Tabs, useLoad } from "../components/ui";
 
 const LIMIT = 50;
-const KINDS = [["all", "All"], ["assignment", "Assignments"], ["reminder", "Reminders"], ["escalation", "Escalations"]] as const;
+const KINDS = [["all", "All"], ["assignment", "Assignments"], ["reminder", "Reminders"], ["escalation", "Escalations"], ["completion", "Completions"]] as const;
 const STATS = [
   { s: "sent", tone: "#438BFA", icon: "send" }, { s: "delivered", tone: "#8B5CF6", icon: "check" },
   { s: "read", tone: "#10B981", icon: "read" }, { s: "failed", tone: "#EF4444", icon: "alert" }, { s: "skipped", tone: "#94A3B8", icon: "ban" },

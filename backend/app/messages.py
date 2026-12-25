@@ -50,6 +50,13 @@ TEMPLATES: dict[str, TemplateDef] = {
         example=("Arun", "Ravi", "Seeds Lifestyle", "Create beta report", "T-0142", "In Progress", "4 hours",
                  "Ravi"),
     ),
+    "completion": TemplateDef(
+        name="task_completed_v1",
+        body=("Hi {{1}}, a task has been completed.\n\n"
+              "Completed by: {{2}}\nClient: {{3}}\nTask: {{4}}\nRef: {{5}}\nCompleted at: {{6}}\n\n"
+              "No action is needed."),
+        example=("Arun", "Ravi", "Seeds Lifestyle", "Create beta report", "T-0142", "21-12-2026 04:35 PM"),
+    ),
 }
 
 STATUS_LABELS = {"not_started": "Not Started", "in_progress": "In Progress", "overdue": "Overdue",
@@ -165,10 +172,26 @@ def build_notification(kind: str, notif: dict, tz: str) -> Outgoing:
         return Outgoing(t, p, escalation_text(task, name))
     if kind == "completion_ack":
         return Outgoing(None, [], completion_ack(ref, what))
+    if kind in ("completion_creator", "completion_manager"):
+        t = TEMPLATES["completion"]
+        name = recipient.get("name") or "there"
+        by = (notif.get("completer") or {}).get("name") or assignee["name"]
+        done = parse_ts(task.get("completed_at")) or now_utc()
+        when = done.astimezone(ZoneInfo(tz)).strftime("%d-%m-%Y %I:%M %p")
+        p = [name, by, _client(task) or "-", what, ref, when]
+        return Outgoing(t, p, completion_notice_text(name, by, task, when))
     raise ValueError(f"unknown notification kind {kind}")
 
 
 # ---------------------------------------------------------------- free-form replies
+def completion_notice_text(recipient_name: str, by: str, task: dict, when: str) -> str:
+    lines = [f"Hi {recipient_name},", "", "✅ A task has been completed.", "", f"Completed by: {by}"]
+    if _client(task):
+        lines.append(f"Client: {_client(task)}")
+    lines += [f"Task: {_title(task)}", f"Ref: {task['short_ref']}", f"Completed at: {when}", "", "No action is needed."]
+    return "\n".join(lines)
+
+
 def completion_ack(ref: str, task_text: str) -> str:
     return f"Task completed successfully. Thank you!\n\n{ref}: {task_text}"
 

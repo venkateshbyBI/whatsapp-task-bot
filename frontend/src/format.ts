@@ -14,6 +14,7 @@ export const PRIORITY_LABELS: Record<Priority, string> = { low: "Low", medium: "
 export const KIND_LABELS: Record<string, string> = {
   assignment: "Assignment", reminder_1: "Reminder 1", reminder_2: "Reminder 2", reminder_3: "Final reminder",
   escalation: "Escalation", completion_ack: "Completion reply",
+  completion_creator: "Completed (to creator)", completion_manager: "Completed (to manager)",
 };
 export const NOTIF_STATUS_LABELS: Record<string, string> = {
   queued: "Queued", sending: "Sending", sent: "Sent", delivered: "Delivered", read: "Read", failed: "Failed",

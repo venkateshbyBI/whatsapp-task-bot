@@ -119,7 +119,7 @@ a { color: var(--blue); }
 .shell.mini .brand-text, .shell.mini .nav-label, .shell.mini .nav-section, .shell.mini .panel-label { display: none; }
 .shell.mini .brand { justify-content: center; padding-left: 0; padding-right: 0; }
 .shell.mini .nav-item { justify-content: center; padding: 11px 0; }
-.shell.mini .shell.mini .collapse-btn svg { transform: rotate(180deg); }
+.shell.mini .collapse-btn svg { transform: rotate(180deg); }
 
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .topbar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 12px; padding: 12px 28px; min-height: 64px;
@@ -566,7 +566,7 @@ input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--orange);
   .shell:not(.force-full) .panel-label { display: none; }
   .shell:not(.force-full) .brand { justify-content: center; padding-left: 0; padding-right: 0; }
   .shell:not(.force-full) .nav-item { justify-content: center; padding: 11px 0; }
-  .shell:not(.force-full)   .collapse-btn { display: none; }
+  .collapse-btn { display: none; }
   .hero { grid-template-columns: 1fr; }
   .hero-3d { min-height: 190px; }
   .g-dash { grid-template-columns: minmax(0, 1fr); }
@@ -581,7 +581,7 @@ input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--orange);
   .shell .brand-text, .shell .nav-label, .shell .nav-section, .shell .panel-label { display: revert !important; }
   .shell .nav-item { justify-content: flex-start !important; padding: 11px 12px !important; }
   .shell .brand { justify-content: flex-start !important; padding: 20px 18px 16px !important; }
-  .shell   .shell   .nav-open .scrim { display: block; position: fixed; inset: 0; background: rgba(5, 10, 20, .5); backdrop-filter: blur(2px); z-index: 35; }
+  .nav-open .scrim { display: block; position: fixed; inset: 0; background: rgba(5, 10, 20, .5); backdrop-filter: blur(2px); z-index: 35; }
   .topbar .menu-btn { display: inline-grid; }
   .topbar { padding: 10px 14px; gap: 10px; }
   .topbar-mark { display: block; }

@@ -59,11 +59,12 @@ replies work as before.
 ## One-time setup (test project first, then production)
 
 ### 1. Supabase SQL Editor
-1. Run `backend/database/migrations/008_task_management.sql`, then `009_client_outlets_logins.sql`, then `010_completion_notices.sql`, then `011_assignment_confirmation.sql`, then `012_escalation_and_progress.sql`. All are safe to run again and
+1. Run `backend/database/migrations/008_task_management.sql`, then `009_client_outlets_logins.sql`, then `010_completion_notices.sql`, then `011_assignment_confirmation.sql`, then `012_escalation_and_progress.sql`, then `013_deadline_reminders_self_escalation.sql`. All are safe to run again and
    never delete data. 009 adds client outlets (brand, Swiggy ID, Zomato ID, area, city, assigned user), the
    "must change password" flag and password-reset dates for login accounts, and the WhatsApp 131047 template resend.
-   012: escalation always finds a recipient (creator; for personal tasks the next person up the reporting line;
-   at the top of the hierarchy, the person themselves), WhatsApp IN PROGRESS replies, and the Team field.
+   012: WhatsApp IN PROGRESS replies, assignee-only WhatsApp updates, and the Team field.
+   013: reminders at 1 h / 2 h / 3 h after the deadline and escalation at 4 h; A -> B escalates to A (the
+   creator), A -> A escalates to A (self-escalation). Only an inactive creator falls back to the reporting line.
 2. Optional: run `backend/database/setup/org_hierarchy.sql` to set the Sales / Operations structure.
 3. Open `backend/database/setup/setup_foresight_team.sql`, replace `REPLACE_WITH_EMAIL` with the first Admin's login email, and run it.
 

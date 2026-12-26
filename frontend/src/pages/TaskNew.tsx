@@ -75,15 +75,17 @@ export function TaskNew() {
     }
   };
 
-  // live preview of the default follow-up schedule (reminders 1/2/3 h after start, escalation at 4 h)
+  // live preview of the follow-up schedule: reminders 1/2/3 h after the DEADLINE, escalation at 4 h
   const startIso = f.start_date && f.start_time ? toIso(f.start_date, f.start_time) : null;
-  const effStart = startIso ? Math.max(new Date(startIso).getTime(), Date.now()) : null;
-  const sched = effStart ? [
+  const dueIso = f.due_date && f.due_time ? toIso(f.due_date, f.due_time) : null;
+  const base = dueIso ? Math.max(new Date(dueIso).getTime(), Date.now()) : null;
+  const selfTask = !!f.assignee_id && f.assignee_id === me.id;
+  const sched = base ? [
     { label: "Assignment message", at: new Date(Date.now()).toISOString(), icon: "send", tone: "blue", note: "As soon as you save" },
-    { label: "Reminder 1", at: new Date(effStart + 3600e3).toISOString(), icon: "bell", tone: "purple" },
-    { label: "Reminder 2", at: new Date(effStart + 2 * 3600e3).toISOString(), icon: "bell", tone: "purple" },
-    { label: "Final reminder", at: new Date(effStart + 3 * 3600e3).toISOString(), icon: "bell", tone: "amber" },
-    { label: "Escalation (creator, or the assignee's manager for personal tasks)", at: new Date(effStart + 4 * 3600e3).toISOString(), icon: "zap", tone: "orange" },
+    { label: "Reminder 1 (1 h after the deadline)", at: new Date(base + 3600e3).toISOString(), icon: "bell", tone: "purple" },
+    { label: "Reminder 2", at: new Date(base + 2 * 3600e3).toISOString(), icon: "bell", tone: "purple" },
+    { label: "Final reminder", at: new Date(base + 3 * 3600e3).toISOString(), icon: "bell", tone: "amber" },
+    { label: selfTask ? "Escalation to you (self-escalation)" : "Escalation to you (the creator)", at: new Date(base + 4 * 3600e3).toISOString(), icon: "zap", tone: "orange" },
   ] : [];
 
   if (clients.loading || people.loading) return <div className="card"><SkeletonRows rows={10} /></div>;
@@ -96,7 +98,7 @@ export function TaskNew() {
     <>
       <div className="crumbs"><Link to="/tasks" className="link"><Icon name="arrowLeft" size={14} /> Tasks</Link></div>
       <PageHeader title={me.role === "employee" ? "Create personal task" : "Create task"} eyebrow="New task"
-        subtitle="The assignee gets a WhatsApp notification as soon as you save. Reminders start 1 hour after the start time." />
+        subtitle="The assignee gets a WhatsApp notification as soon as you save. If it is not completed by the deadline, reminders follow 1, 2 and 3 hours after it, then an escalation." />
       {noClients && (
         <div className="alert alert-warn">
           There are no active clients yet. {me.permissions.manage_clients

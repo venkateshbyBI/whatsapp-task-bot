@@ -120,43 +120,68 @@ def _deadline(task: dict, tz: str) -> str:
     return f"{due[0]} {due[1]}" if due else "-"
 
 
-def assignment_text(task: dict, tz: str) -> str:
-    assignee, assigner = task["assignee"], task["assigner"]
-    lines = [f"Hi {assignee['name']},", "",
-             f"A new task has been assigned to you by {assigner['name']}.", ""]
+def _is_self(task: dict) -> bool:
+    a, b = task.get("assignee") or {}, task.get("assigner") or {}
+    return bool(a.get("id")) and a.get("id") == b.get("id")
+
+
+def _start(task: dict, tz: str) -> str | None:
+    st = parse_ts(task.get("start_at"))
+    return st.astimezone(ZoneInfo(tz)).strftime("%d-%m-%Y %I:%M %p") if st else None
+
+
+def _details(task: dict, tz: str, status: str = "Pending") -> list[str]:
+    lines = []
     if _client(task):
         lines.append(f"Client: {_client(task)}")
     lines.append(f"Task: {_title(task)}")
     if task.get("description"):
         lines.append(f"Details: {task['description']}")
-    lines += [f"Task ID: {task['short_ref']}", f"Deadline: {_deadline(task, tz)}", "Status: Pending", "",
-              STATUS_REPLY_HELP]
-    return "\n".join(lines)
+    lines.append(f"Task ID: {task['short_ref']}")
+    if task.get("priority"):
+        lines.append(f"Priority: {str(task['priority']).capitalize()}")
+    if _start(task, tz):
+        lines.append(f"Start: {_start(task, tz)}")
+    lines += [f"Deadline: {_deadline(task, tz)}", f"Status: {status}"]
+    return lines
 
 
-def reminder_text(n: int, task: dict) -> str:
+def assignment_text(task: dict, tz: str) -> str:
+    assignee, assigner = task["assignee"], task["assigner"]
+    opening = ("You have created a new task and assigned it to yourself." if _is_self(task)
+               else f"{assigner['name']} has assigned a new task to you.")
+    return "\n".join([f"Hi {assignee['name']},", "", opening, ""] + _details(task, tz) + ["", STATUS_REPLY_HELP])
+
+
+def reminder_text(n: int, task: dict, tz: str = "Asia/Kolkata") -> str:
     name, what, ref = task["assignee"]["name"], _title(task), task["short_ref"]
     opening = {1: "Reminder: your task is still pending.",
                2: "This is your second reminder. Your task is still pending.",
                3: "This is your final reminder. Your task is still pending. Please complete it immediately."}[n]
-    return (f"Hi {name},\n\n{opening}\n\nTask: {what}\nTask ID: {ref}\nStatus: Pending\n\n"
-            f"{STATUS_REPLY_HELP}")
+    return (f"Hi {name},\n\n{opening}\n\nTask: {what}\nTask ID: {ref}\nDeadline: {_deadline(task, tz)}\n"
+            f"Status: Pending\n\n{STATUS_REPLY_HELP}")
 
 
 def _pending_label(task: dict) -> str:
     return "Pending (Overdue)" if task.get("display_status") == "overdue" else "Pending"
 
 
-def escalation_text(task: dict, recipient_name: str, tz: str) -> str:
+def escalation_text(task: dict, recipient_name: str, tz: str, to_self: bool = False) -> str:
+    assignee = task["assignee"]["name"]
+    if to_self:
+        body = ("You have not completed your task despite receiving three reminders. Please review the task, "
+                "identify the reason for the delay, resolve any blockers, and take the necessary action to complete it.")
+    else:
+        body = (f"{assignee} has not completed the assigned task despite receiving three reminders. "
+                f"Please connect with {assignee}, understand the reason for the delay, discuss any blockers, "
+                "and help them resolve the issue so the task can be completed.")
     creator = (task.get("assigner") or {}).get("name") or "-"
-    lines = [f"Hi {recipient_name},", "", "Escalation Alert!", "",
-             "The following task has not been completed within the expected deadline.", ""]
+    lines = [f"Hi {recipient_name},", "", "Escalation Alert!", "", body, ""]
     if _client(task):
         lines.append(f"Client: {_client(task)}")
     lines += [f"Task: {_title(task)}", f"Task ID: {task['short_ref']}",
-              f"Assigned To: {task['assignee']['name']}", f"Created By: {creator}",
+              f"Assigned To: {assignee}", f"Created By: {creator}",
               f"Deadline: {_deadline(task, tz)}", f"Current Status: {_pending_label(task)}", "",
-              "Please follow up with the assigned employee and ensure the task is completed.", "",
               "This is an automated escalation notification from the Foresight Task Management System."]
     return "\n".join(lines)
 
@@ -179,13 +204,14 @@ def build_notification(kind: str, notif: dict, tz: str) -> Outgoing:
             t, p = TEMPLATES["final_reminder"], [what, ref]
         else:
             t, p = TEMPLATES["reminder"], [str(n), what, ref]
-        return Outgoing(t, p, reminder_text(n, task))
+        return Outgoing(t, p, reminder_text(n, task, tz))
     if kind == "escalation":
         t = TEMPLATES["escalation"]
         name = recipient.get("name") or assigner["name"]
         status = STATUS_LABELS.get(task.get("display_status") or task.get("progress") or "pending", "Pending")
         p = [name, assignee["name"], _client(task) or "-", what, ref, status, _elapsed(task), assignee["name"]]
-        return Outgoing(t, p, escalation_text(task, name, tz))
+        to_self = bool(recipient.get("id")) and recipient.get("id") == assignee.get("id")
+        return Outgoing(t, p, escalation_text(task, name, tz, to_self))
     if kind == "assignment_confirmation":
         t = TEMPLATES["assignment_confirmation"]
         due = _due(task, tz)

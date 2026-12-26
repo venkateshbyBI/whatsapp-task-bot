@@ -75,7 +75,7 @@ def test_04_to_07_reminders_and_escalation(client, graph):
     body = to_arun[0]["text"]["body"]
     assert body.startswith("Hi Arun,\n\nEscalation Alert!")
     assert "Task: Create beta report\nTask ID: T-0001\nAssigned To: Ravi\nCreated By: Arun" in body
-    assert "Current Status: Pending" in body and "Please follow up with the assigned employee" in body
+    assert "Current Status: Pending" in body and "Please connect with Ravi" in body
     assert task_row("T-0001")[2] is not None and len(graph.to(RAVI)) == 3
 
 

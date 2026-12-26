@@ -107,14 +107,14 @@ def test_build_notification_texts():
     n = {"task": task}
     r1 = build_notification("reminder_1", n, "Asia/Kolkata")
     assert r1.text.startswith("Hi Ravi,\n\nReminder: your task is still pending.")
-    assert "Task ID: T-0142\nStatus: Pending" in r1.text and "reply IN PROGRESS" in r1.text and "reply DONE" in r1.text
+    assert "Task ID: T-0142\nDeadline: -\nStatus: Pending" in r1.text and "reply IN PROGRESS" in r1.text and "reply DONE" in r1.text
     assert r1.params[0] == "1"
     assert "This is your second reminder." in build_notification("reminder_2", n, "Asia/Kolkata").text
     r3 = build_notification("reminder_3", n, "Asia/Kolkata")
     assert "This is your final reminder." in r3.text and "immediately" in r3.text
     assert r3.template.name == "task_final_reminder_v2"
     esc = build_notification("escalation", n, "Asia/Kolkata")
-    assert esc.text.startswith("Hi Arun,\n\nEscalation Alert!\n\nThe following task has not been completed within the expected deadline.")
+    assert esc.text.startswith("Hi Arun,\n\nEscalation Alert!\n\nRavi has not completed the assigned task despite receiving three reminders.")
     assert "Assigned To: Ravi\nCreated By: Arun\nDeadline: -\nCurrent Status: Pending" in esc.text
     assert esc.params[0] == "Arun" and esc.params[1] == "Ravi"
 
@@ -125,14 +125,27 @@ def test_build_notification_web_task_fields():
             "created_at": "2026-12-21T04:00:00+00:00", "start_at": "2026-12-21T04:00:00+00:00",
             "display_status": "in_progress", "assignee": {"name": "Ravi"}, "assigner": {"name": "Arun"}}
     a = build_notification("assignment", {"task": task}, "Asia/Kolkata")
-    assert "A new task has been assigned to you by Arun." in a.text
-    assert "Client: Seeds Lifestyle" in a.text and "Task ID: T-0007\nDeadline: 21-12-2026 05:00 PM\nStatus: Pending" in a.text
+    assert a.text.startswith("Hi Ravi,\n\nArun has assigned a new task to you.")
+    assert "Client: Seeds Lifestyle" in a.text and "Task ID: T-0007\nStart: 21-12-2026 09:30 AM\nDeadline: 21-12-2026 05:00 PM\nStatus: Pending" in a.text
     assert "To start the task, reply IN PROGRESS.\nTo complete the task, reply DONE." in a.text
     assert a.params == ["Ravi", "Arun", "Seeds Lifestyle", "Create Beta Report", "21-12-2026 05:00 PM", "T-0007"]
     e = build_notification("escalation", {"task": task, "recipient": {"name": "Arun"}}, "Asia/Kolkata")
     assert "Client: Seeds Lifestyle" in e.text and "Current Status: Pending" in e.text and "Assigned To: Ravi" in e.text and "Deadline: 21-12-2026 05:00 PM" in e.text
     assert build_notification("completion_ack", {"task": task}, "Asia/Kolkata").text.startswith(
         "Hi Ravi,\n\nYour task has been successfully completed.")
+
+
+def test_self_assigned_texts():
+    me = {"id": "e1", "name": "Venkatesh"}
+    task = {"short_ref": "T-0012", "title": "Create reports", "task_text": "Create reports", "priority": "urgent",
+            "due_at": "2026-12-26T13:53:00+00:00", "assignee": me, "assigner": me, "description": "Weekly"}
+    a = build_notification("assignment", {"task": task}, "Asia/Kolkata")
+    assert a.text.startswith("Hi Venkatesh,\n\nYou have created a new task and assigned it to yourself.")
+    assert "Details: Weekly" in a.text and "Priority: Urgent" in a.text and "Deadline: 26-12-2026 07:23 PM" in a.text
+    e = build_notification("escalation", {"task": task, "recipient": me}, "Asia/Kolkata")
+    assert e.text.startswith("Hi Venkatesh,\n\nEscalation Alert!\n\nYou have not completed your task despite "
+                             "receiving three reminders. Please review the task, identify the reason for the delay, "
+                             "resolve any blockers, and take the necessary action to complete it.")
 
 
 def test_production_guards():

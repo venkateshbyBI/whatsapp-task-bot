@@ -35,9 +35,12 @@ def test_1_2_self_created_task_three_reminders_then_escalation(web, seeds, graph
     create(web, ARUN, ARUN, seeds, title="Weekly report")
     walk(web, "T-0001")
     assert [notif("T-0001", k)[0] for k in STAGES] == ["sent"] * 4
-    reminders = [b for b in bodies(graph, ARUN) if "Task ID: T-0001" in b and "reminder" in b.lower()]
+    reminders = [b for b in bodies(graph, ARUN) if "Task ID: T-0001" in b and "reminder" in b.lower()
+                 and "Escalation Alert" not in b]
     assert len(reminders) == 3
-    assert notif("T-0001", "escalation")[:2] == ("sent", MUKESH)    # Arun's manager, not skipped
+    assert notif("T-0001", "escalation")[:2] == ("sent", ARUN)      # self-assigned: escalates to Arun himself
+    [esc] = [b for b in bodies(graph, ARUN) if "Escalation Alert!" in b]
+    assert "You have not completed your task despite receiving three reminders." in esc
     assert task("T-0001")[4] is not None
     run_scheduler(web)                                               # idempotent: no second escalation
     assert sql("select count(*) from task_notifications n join tasks t on t.id = n.task_id "
@@ -67,7 +70,7 @@ def test_5_in_progress_reply_updates_status_and_stops_reminders(web, seeds, grap
     assert ack.startswith("Hi Ravi,\n\nYour task status has been successfully updated.")
     assert "Task ID: T-0001\nStatus: In Progress" in ack
     row = web.get("/api/tasks", headers=h(ARUN)).json()["rows"][0]   # dashboard / list reflect it
-    assert row["display_status"] == "in_progress"
+    assert row["progress"] == "in_progress"
     graph.sent.clear()
     walk(web, "T-0001", (121, 181, 241, 400))
     assert graph.sent == []                                          # In Progress is not Pending: no reminders,
@@ -108,7 +111,7 @@ def test_6_done_reply_completes_and_notifies(web, seeds, graph):
 
 # 7 + 8 ------------------------------------------------------------ completed early
 def test_7_8_completed_before_deadline_stops_reminders_and_escalation(web, seeds, graph):
-    create(web, ARUN, ARUN, seeds, title="Self task")                # self-assigned: escalation would go to Mukesh
+    create(web, ARUN, ARUN, seeds, title="Self task")                # self-assigned: escalation would go to Arun
     set_times("T-0001", created_min_ago=61, start_min_ago=61)
     run_scheduler(web)
     post_webhook(web, text_payload(ARUN, "Done"))

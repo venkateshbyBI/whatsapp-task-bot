@@ -73,8 +73,10 @@ def create(client, by: str, to: str, client_id: str, title: str = "Create Beta R
 
 
 def set_times(ref: str, *, created_min_ago: int, start_min_ago: int):
+    # Reminders count from the deadline (013), so the deadline moves with the start time here.
     sql("update tasks set created_at = now() - make_interval(mins => %s), "
-        "start_at = now() - make_interval(mins => %s) where short_ref = %s", created_min_ago, start_min_ago, ref)
+        "start_at = now() - make_interval(mins => %s), due_at = now() - make_interval(mins => %s) "
+        "where short_ref = %s", created_min_ago, start_min_ago, start_min_ago, ref)
 
 
 def notif(ref: str, kind: str):
@@ -172,9 +174,9 @@ def test_free_form_assignment_text_inside_window(web, seeds, graph):
     post_webhook(web, text_payload(RAVI, "hi"))                               # Ravi opens his 24h window
     create(web, ARUN, RAVI, seeds, due=datetime(2030, 12, 21, 11, 30, tzinfo=timezone.utc))
     body = graph.to(RAVI)[-1]["text"]["body"]
-    assert body.startswith("Hi Ravi,\n\nA new task has been assigned to you by Arun.")
+    assert body.startswith("Hi Ravi,\n\nArun has assigned a new task to you.")
     assert "Client: Seeds Lifestyle\nTask: Create Beta Report" in body
-    assert "Task ID: T-0001\nDeadline: 21-12-2030 05:00 PM\nStatus: Pending" in body
+    assert "Task ID: T-0001\nPriority: High\n" in body and "Deadline: 21-12-2030 05:00 PM\nStatus: Pending" in body
 
 
 # ---------------------------------------------------------------- reminders from the start time
@@ -211,32 +213,43 @@ def test_escalation_goes_to_creator_with_status(web, seeds, graph):
     assert len(esc) == 1
     assert any("Task assigned to Ravi" in m["text"]["body"] for m in graph.to(MUKESH))   # assigner confirmation
     body = esc[0]["text"]["body"]
-    assert body.startswith("Hi Mukesh,\n\nEscalation Alert!\n\nThe following task has not been completed")
+    assert body.startswith("Hi Mukesh,\n\nEscalation Alert!\n\nRavi has not completed the assigned task despite "
+                           "receiving three reminders. Please connect with Ravi, understand the reason for the delay, "
+                           "discuss any blockers, and help them resolve the issue so the task can be completed.")
     assert "Client: Seeds Lifestyle" in body and "Assigned To: Ravi\nCreated By: Mukesh" in body
-    assert "Current Status: Pending" in body
+    assert "Current Status: Pending (Overdue)" in body
     assert [notif("T-0001", k)[0] for k in ("reminder_1", "reminder_2", "reminder_3")] == ["skipped"] * 3
     row = web.get("/api/tasks", headers=h(MUKESH)).json()["rows"][0]
     assert row["escalation_count"] == 1 and row["last_escalation_at"] is not None
 
 
-def test_self_assigned_task_escalates_to_reporting_manager(web, seeds, graph):
-    create(web, RAVI, RAVI, seeds, title="Personal")                          # Ravi -> Arun (TL)
-    create(web, ARUN, ARUN, seeds, title="TL personal")                       # Arun -> Mukesh (Manager)
-    create(web, ADMIN, ADMIN, seeds, title="Admin personal")                  # Admin reports to nobody
+def test_self_assigned_task_escalates_to_self(web, seeds, graph):
+    create(web, RAVI, RAVI, seeds, title="Personal")
+    create(web, ARUN, ARUN, seeds, title="TL personal")
+    create(web, ADMIN, ADMIN, seeds, title="Admin personal")
     for ref in ("T-0001", "T-0002", "T-0003"):
         set_times(ref, created_min_ago=245, start_min_ago=245)
     run_scheduler(web)
-    assert notif("T-0001", "escalation")[:2] == ("sent", ARUN)
-    assert notif("T-0002", "escalation")[:2] == ("sent", MUKESH)
-    assert notif("T-0003", "escalation")[:2] == ("sent", ADMIN)               # never silently skipped
+    assert notif("T-0001", "escalation")[:2] == ("sent", RAVI)                # A -> A escalates to A
+    assert notif("T-0002", "escalation")[:2] == ("sent", ARUN)
+    assert notif("T-0003", "escalation")[:2] == ("sent", ADMIN)
 
 
-def test_self_assigned_escalation_skips_inactive_boss(web, seeds, graph):
+def test_inactive_creator_escalates_up_the_reporting_line(web, seeds, graph):
+    create(web, ARUN, RAVI, seeds)
     sql("update employees set is_active = false where whatsapp_number = %s", ARUN)
-    create(web, RAVI, RAVI, seeds, title="Personal")
     set_times("T-0001", created_min_ago=245, start_min_ago=245)
     run_scheduler(web)
-    assert notif("T-0001", "escalation")[:2] == ("sent", MUKESH)              # next person up the chain
+    assert notif("T-0001", "escalation")[:2] == ("sent", MUKESH)              # creator gone: Arun's manager
+
+
+def test_reminders_wait_for_the_deadline(web, seeds, graph):
+    create(web, ARUN, RAVI, seeds, start=now() - timedelta(hours=5), due=now() + timedelta(hours=2))
+    run_scheduler(web)
+    assert notif("T-0001", "reminder_1") is None                             # 5 h after start, before deadline
+    sql("update tasks set due_at = now() - interval '61 minutes' where short_ref = 'T-0001'")
+    run_scheduler(web)
+    assert notif("T-0001", "reminder_1")[0] == "sent" and notif("T-0001", "reminder_2") is None
 
 
 # ---------------------------------------------------------------- status and completion

@@ -61,6 +61,8 @@ export interface TaskRow {
   can_manage: boolean;
 }
 
+export type Team = "management" | "sales" | "operations";
+
 export interface Employee {
   id: string;
   name: string;
@@ -68,6 +70,7 @@ export interface Employee {
   email: string | null;
   role: Role;
   designation: string | null;
+  team?: Team | null;
   is_active: boolean;
   team_leader_id: string | null;
   reports_to: Ref | null;

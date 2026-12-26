@@ -101,6 +101,10 @@ class Repository:
                                 p_message_id=message_id)
 
     # ---------------------------------------------------------------- notifications
+    async def start_task(self, task_id: str, actor_id: str, message_id: str | None) -> dict:
+        return await self._call("whatsapp_start_task", p_task_id=task_id, p_actor_id=actor_id,
+                                p_message_id=message_id) or {}
+
     async def claim_due(self, *, thresholds: dict[str, int], limit: int, lease_seconds: int,
                         max_attempts: int = 5, now: datetime | None = None) -> list[dict]:
         return await self._call("claim_due_notifications", p_now=now or now_utc(), p_limit=limit,

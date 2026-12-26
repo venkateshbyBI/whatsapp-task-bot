@@ -8,10 +8,7 @@ import { Donut, Gauge, LineChart, StackedBars } from "../components/charts";
 import { DateRange, fillPeriods, shortPeriod, useDateRange } from "../components/filters";
 import { Icon } from "../components/icons";
 import { BRAND } from "../components/brand";
-import { Lazy3D, StaticFallback } from "../components/three/Lazy3D";
 import { Avatar, CountUp, Empty, ErrorBox, fadeUp, Kpi, PriorityBadge, SkeletonRows, StatusBadge, Tabs, useLoad } from "../components/ui";
-
-const loadBars = () => import("../components/three/BarsScene");
 
 const SUBTITLES: Record<string, string> = {
   admin: "Here's everything happening across Foresight Consulting.",
@@ -124,11 +121,25 @@ export function Dashboard() {
             <div className="hero-stat"><b style={{ color: k?.overdue ? "var(--red)" : undefined }}>{k ? <CountUp value={k.overdue} /> : "—"}</b><span>Overdue now</span></div>
           </div>
         </div>
-        <div className="hero-3d">
-          {bars && bars.some((b) => b.value > 0) ? (
-            <Lazy3D load={loadBars} props={{ bars }} label={`Task status: ${bars.map((b) => `${b.label} ${b.value}`).join(", ")}`}
-              fallback={<StaticFallback variant="cool" />} style={{ position: "absolute", inset: 0 }} />
-          ) : <StaticFallback variant="cool" />}
+        <div className="hero-status" aria-label="Task status breakdown">
+          <div className="hero-status-head"><span>Status breakdown</span><b>{k ? k.total : "—"} tasks</b></div>
+          {bars ? (
+            <>
+              {/* Overdue is part of pending, so these are separate bars (share of total), not one stacked bar. */}
+              <ul className="status-bars">
+                {bars.map((b) => {
+                  const pct = k && k.total ? Math.round((100 * b.value) / k.total) : 0;
+                  return (
+                    <li key={b.label}>
+                      <span className="sb-label"><span className="sw" style={{ background: b.color }} />{b.label}</span>
+                      <span className="sb-track"><i style={{ width: `${pct}%`, background: b.color }} /></span>
+                      <b className="sb-num">{b.value}</b>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          ) : <SkeletonRows rows={3} />}
         </div>
       </motion.section>
 

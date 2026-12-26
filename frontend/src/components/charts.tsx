@@ -90,7 +90,7 @@ export function LineChart({ labels, series, height = 220 }: { labels: string[]; 
         <defs>
           {series.map((s, i) => (
             <linearGradient key={i} id={`lg-${i}-${s.name.replace(/\W/g, "")}`} x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0%" stopColor={s.color} stopOpacity=".35" />
+              <stop offset="0%" stopColor={s.color} stopOpacity=".12" />
               <stop offset="100%" stopColor={s.color} stopOpacity="0" />
             </linearGradient>
           ))}
@@ -133,19 +133,16 @@ export function LineChart({ labels, series, height = 220 }: { labels: string[]; 
 }
 
 /** Half-ring gauge for a percentage. */
-export function Gauge({ value, label, size = 180, color = "url(#gauge-grad)" }: { value: number | null; label: string; size?: number; color?: string }) {
+export function Gauge({ value, label, size = 180, color }: { value: number | null; label: string; size?: number; color?: string }) {
   const v = value === null ? 0 : Math.max(0, Math.min(100, value));
+  // One status colour (no gradient): green when healthy, amber when degraded, red when poor.
+  const stroke = color ?? (v >= 90 ? "#10B981" : v >= 70 ? "#F59E0B" : "#EF4444");
   const r = size / 2 - 14, cx = size / 2, cy = size / 2 + 4;
   const arc = Math.PI * r;
   return (
     <svg width={size} height={size / 2 + 34} viewBox={`0 0 ${size} ${size / 2 + 34}`} role="img" aria-label={`${label} ${value ?? "no data"}%`}>
-      <defs>
-        <linearGradient id="gauge-grad" x1="0" x2="1">
-          <stop offset="0%" stopColor="#F15A24" /><stop offset="55%" stopColor="#8B5CF6" /><stop offset="100%" stopColor="#10B981" />
-        </linearGradient>
-      </defs>
-      <path d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`} fill="none" stroke="var(--surface-hover)" strokeWidth={16} strokeLinecap="round" />
-      <motion.path d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`} fill="none" stroke={color} strokeWidth={16} strokeLinecap="round"
+      <path d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`} fill="none" stroke="var(--surface-2)" strokeWidth={12} strokeLinecap="round" />
+      <motion.path d={`M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`} fill="none" stroke={stroke} strokeWidth={12} strokeLinecap="round"
         strokeDasharray={arc} initial={{ strokeDashoffset: arc }} animate={{ strokeDashoffset: arc * (1 - v / 100) }} transition={{ duration: 1.1, ease: [0.2, 0.8, 0.2, 1] }} />
       <text x={cx} y={cy - 8} textAnchor="middle" style={{ fontSize: 28, fontWeight: 700, fill: "var(--text)", fontFamily: "var(--font-display)" }}>
         {value === null ? "—" : `${Math.round(v)}%`}

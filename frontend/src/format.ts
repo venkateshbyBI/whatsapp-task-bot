@@ -88,3 +88,7 @@ export function priorityClass(p: Priority | string): string {
 export function initials(name: string): string {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]!.toUpperCase()).join("");
 }
+
+export const TEAM_LABELS: Record<string, string> = {
+  management: "Management", sales: "Sales Team", operations: "Operations Team",
+};

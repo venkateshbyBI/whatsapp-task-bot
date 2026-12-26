@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { AnimatePresence } from "framer-motion";
 import { api, Employee, LoginAccount, qs, ReportRow, Role } from "../api";
-import { fmtDateTime, relative, ROLE_LABELS } from "../format";
+import { fmtDateTime, relative, ROLE_LABELS, TEAM_LABELS } from "../format";
 import { Icon } from "../components/icons";
 import { Avatar, Confirm, Drawer, Empty, ErrorBox, Kpi, Modal, PageHeader, RoleBadge, SkeletonRows, Tabs, useLoad, useToast } from "../components/ui";
 
@@ -72,12 +72,13 @@ function People({ adding }: { adding: number }) {
             <>
               <div className="table-wrap responsive">
                 <table className="table">
-                  <thead><tr><th>Name</th><th>Role</th><th>Reports to</th><th>WhatsApp</th><th>Login email</th><th>Login</th><th className="num">Open tasks</th><th>Status</th><th>Actions</th></tr></thead>
+                  <thead><tr><th>Name</th><th>Role</th><th>Team</th><th>Reports to</th><th>WhatsApp</th><th>Login email</th><th>Login</th><th className="num">Open tasks</th><th>Status</th><th>Actions</th></tr></thead>
                   <tbody>
                     {rows.map((e) => (
                       <tr key={e.id} className="clickable" onClick={() => setView(e)} style={{ opacity: e.is_active ? 1 : .6 }}>
                         <td><div className="person"><Avatar name={e.name} size="sm" /><div className="person-meta"><b>{e.name}</b><span>{e.designation ?? ""}</span></div></div></td>
                         <td><RoleBadge r={e.role} /></td>
+                        <td>{e.team ? TEAM_LABELS[e.team] : <span className="faint">—</span>}</td>
                         <td>{e.reports_to?.name ?? <span className="faint">Top level</span>}</td>
                         <td className="nowrap">+{e.whatsapp_number}</td>
                         <td>{e.email ?? <span className="faint">Not set</span>}</td>
@@ -160,7 +161,8 @@ function People({ adding }: { adding: number }) {
 function EmployeeForm({ e, all, onClose, onSaved }: { e: Employee | null; all: Employee[]; onClose: () => void; onSaved: () => void }) {
   const toast = useToast();
   const [f, setF] = useState({ name: e?.name ?? "", whatsapp_number: e?.whatsapp_number ?? "", email: e?.email ?? "",
-    role: (e?.role ?? "employee") as Role, reports_to: e?.reports_to?.id ?? "", designation: e?.designation ?? "", is_active: e?.is_active ?? true });
+    role: (e?.role ?? "employee") as Role, reports_to: e?.reports_to?.id ?? "", designation: e?.designation ?? "",
+    team: (e?.team ?? "") as string, is_active: e?.is_active ?? true });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const save = async (ev: FormEvent) => {
@@ -172,7 +174,7 @@ function EmployeeForm({ e, all, onClose, onSaved }: { e: Employee | null; all: E
     setBusy(true);
     try {
       await api(e ? `/employees/${e.id}` : "/employees", { method: e ? "PUT" : "POST",
-        body: { ...f, whatsapp_number: digits, email: f.email.trim() || null, reports_to: f.reports_to || null, designation: f.designation || null } });
+        body: { ...f, whatsapp_number: digits, email: f.email.trim() || null, reports_to: f.reports_to || null, designation: f.designation || null, team: f.team || null } });
       toast("success", e ? "Employee updated." : "Employee added. Create a login so they can sign in.");
       onSaved();
     } catch (err) { setError((err as Error).message); } finally { setBusy(false); }
@@ -197,6 +199,14 @@ function EmployeeForm({ e, all, onClose, onSaved }: { e: Employee | null; all: E
               <option value="">Nobody (top level)</option>
               {bosses.map((b) => <option key={b.id} value={b.id}>{b.name} · {ROLE_LABELS[b.role]}</option>)}
             </select></label>
+          <label className="field"><span>Team</span>
+            <select value={f.team} onChange={(x) => setF({ ...f, team: x.target.value })}>
+              <option value="">No team</option>
+              <option value="management">Management</option>
+              <option value="sales">Sales Team</option>
+              <option value="operations">Operations Team</option>
+            </select>
+            <span className="hint">Groups people on the Organization chart.</span></label>
         </div>
         <label className="field"><span>WhatsApp number *</span>
           <input value={f.whatsapp_number} inputMode="tel" onChange={(x) => setF({ ...f, whatsapp_number: x.target.value })} placeholder="919876543210" />

@@ -112,6 +112,14 @@ def _elapsed(task: dict) -> str:
     return hours if m == 0 else f"{hours} {m} min"
 
 
+STATUS_REPLY_HELP = "To start the task, reply IN PROGRESS.\nTo complete the task, reply DONE."
+
+
+def _deadline(task: dict, tz: str) -> str:
+    due = _due(task, tz)
+    return f"{due[0]} {due[1]}" if due else "-"
+
+
 def assignment_text(task: dict, tz: str) -> str:
     assignee, assigner = task["assignee"], task["assigner"]
     lines = [f"Hi {assignee['name']},", "",
@@ -121,34 +129,35 @@ def assignment_text(task: dict, tz: str) -> str:
     lines.append(f"Task: {_title(task)}")
     if task.get("description"):
         lines.append(f"Details: {task['description']}")
-    due = _due(task, tz)
-    if due:
-        lines += [f"Due Date: {due[0]}", f"Due Time: {due[1]}"]
-    lines += [f"Ref: {task['short_ref']}", "",
-              "Please complete the task before the deadline. Reply Done when it is completed."]
+    lines += [f"Task ID: {task['short_ref']}", f"Deadline: {_deadline(task, tz)}", "Status: Pending", "",
+              STATUS_REPLY_HELP]
     return "\n".join(lines)
 
 
 def reminder_text(n: int, task: dict) -> str:
     name, what, ref = task["assignee"]["name"], _title(task), task["short_ref"]
-    opening = {1: "Your task is still pending.",
-               2: "This is your second reminder.\n\nYour task is still pending. Please complete it.",
-               3: "This is your final reminder.\n\nYour task is still pending. Please complete it immediately."}[n]
-    closing = "Please complete it as soon as possible.\n\n" if n == 1 else ""
-    return (f"Hi {name},\n\n{opening}\n\nTask: {what}\nRef: {ref}\n\n"
-            f"{closing}Reply Done when it is completed.")
+    opening = {1: "Reminder: your task is still pending.",
+               2: "This is your second reminder. Your task is still pending.",
+               3: "This is your final reminder. Your task is still pending. Please complete it immediately."}[n]
+    return (f"Hi {name},\n\n{opening}\n\nTask: {what}\nTask ID: {ref}\nStatus: Pending\n\n"
+            f"{STATUS_REPLY_HELP}")
 
 
-def escalation_text(task: dict, recipient_name: str) -> str:
-    assignee = task["assignee"]["name"]
-    status = STATUS_LABELS.get(task.get("display_status") or task.get("progress") or "pending", "Pending")
-    lines = [f"Hi {recipient_name},", "",
-             f"Task assigned to {assignee} has not been completed within the expected time.", ""]
+def _pending_label(task: dict) -> str:
+    return "Pending (Overdue)" if task.get("display_status") == "overdue" else "Pending"
+
+
+def escalation_text(task: dict, recipient_name: str, tz: str) -> str:
+    creator = (task.get("assigner") or {}).get("name") or "-"
+    lines = [f"Hi {recipient_name},", "", "Escalation Alert!", "",
+             "The following task has not been completed within the expected deadline.", ""]
     if _client(task):
         lines.append(f"Client: {_client(task)}")
-    lines += [f"Task: {_title(task)}", f"Ref: {task['short_ref']}", f"Assigned To: {assignee}",
-              f"Task Status: {status}", f"Elapsed Time: {_elapsed(task)}", "",
-              f"Please connect with {assignee} and resolve any issues preventing completion."]
+    lines += [f"Task: {_title(task)}", f"Task ID: {task['short_ref']}",
+              f"Assigned To: {task['assignee']['name']}", f"Created By: {creator}",
+              f"Deadline: {_deadline(task, tz)}", f"Current Status: {_pending_label(task)}", "",
+              "Please follow up with the assigned employee and ensure the task is completed.", "",
+              "This is an automated escalation notification from the Foresight Task Management System."]
     return "\n".join(lines)
 
 
@@ -176,7 +185,7 @@ def build_notification(kind: str, notif: dict, tz: str) -> Outgoing:
         name = recipient.get("name") or assigner["name"]
         status = STATUS_LABELS.get(task.get("display_status") or task.get("progress") or "pending", "Pending")
         p = [name, assignee["name"], _client(task) or "-", what, ref, status, _elapsed(task), assignee["name"]]
-        return Outgoing(t, p, escalation_text(task, name))
+        return Outgoing(t, p, escalation_text(task, name, tz))
     if kind == "assignment_confirmation":
         t = TEMPLATES["assignment_confirmation"]
         due = _due(task, tz)
@@ -185,7 +194,7 @@ def build_notification(kind: str, notif: dict, tz: str) -> Outgoing:
         p = [name, assignee["name"], _client(task) or "-", what, due_s, ref]
         return Outgoing(t, p, assignment_confirmation_text(name, task, due_s))
     if kind == "completion_ack":
-        return Outgoing(None, [], completion_ack(ref, what))
+        return Outgoing(None, [], completion_ack(recipient.get("name") or assignee["name"], ref, what))
     if kind in ("completion_creator", "completion_manager"):
         t = TEMPLATES["completion"]
         name = recipient.get("name") or "there"
@@ -215,8 +224,37 @@ def completion_notice_text(recipient_name: str, by: str, task: dict, when: str) 
     return "\n".join(lines)
 
 
-def completion_ack(ref: str, task_text: str) -> str:
-    return f"Task completed successfully. Thank you!\n\n{ref}: {task_text}"
+def completion_ack(name: str, ref: str, task_text: str) -> str:
+    return (f"Hi {name},\n\nYour task has been successfully completed.\n\n"
+            f"Task: {task_text}\nTask ID: {ref}\nStatus: Completed\n\nThank you.")
+
+
+def started_ack(name: str, ref: str, task_text: str) -> str:
+    return (f"Hi {name},\n\nYour task status has been successfully updated.\n\n"
+            f"Task: {task_text}\nTask ID: {ref}\nStatus: In Progress\n\n"
+            "Your task is now marked as In Progress. Reply DONE when it is completed.")
+
+
+def already_in_progress(ref: str) -> str:
+    return f"ℹ️ {ref} is already In Progress. Reply DONE {ref} when it is completed."
+
+
+def no_tasks_to_start(in_progress: list[dict]) -> str:
+    if in_progress:
+        refs = ", ".join(t["short_ref"] for t in in_progress)
+        return f"ℹ️ Your pending tasks are already In Progress ({refs}). Reply DONE when completed."
+    return no_pending_tasks()
+
+
+def start_disambiguation_body(tasks: list[dict]) -> str:
+    return (f"You have {len(tasks)} tasks not started yet. Which one are you starting?\n\n"
+            f"Tap Choose task, or reply IN PROGRESS {tasks[0]['short_ref']} (with the Task ID).")
+
+
+def start_disambiguation_text(tasks: list[dict]) -> str:
+    lines = [f"{i}. {t['short_ref']}: {_title(t)}" for i, t in enumerate(tasks, start=1)]
+    return (f"You have {len(tasks)} tasks not started yet:\n" + "\n".join(lines) +
+            f"\n\nReply IN PROGRESS with the Task ID, e.g. IN PROGRESS {tasks[0]['short_ref']}")
 
 
 def tl_confirmation(created: list[dict], unresolved: list[str], minutes: dict[str, int]) -> str:
@@ -253,7 +291,10 @@ def assign_help() -> str:
 
 
 def employee_help() -> str:
-    return "Reply Done when your task is completed. If you have several tasks, reply Done T-0142 (the task Ref)."
+    return ("I didn't understand that. You can reply:\n\n"
+            "IN PROGRESS - when you start working on your task\n"
+            "DONE - when your task is completed\n\n"
+            "If you have several tasks, add the Task ID, e.g. IN PROGRESS T-0142 or DONE T-0142.")
 
 
 def create_in_web_app(url: str) -> str:
@@ -267,11 +308,11 @@ def unauthorized_assign() -> str:
 
 
 def unauthorized_complete(ref: str, assignee_name: str) -> str:
-    return f"⛔ You can't close {ref}: it's assigned to {assignee_name}."
+    return f"⛔ You can't update {ref}: it's assigned to {assignee_name}. Only the assigned employee can update it here."
 
 
 def task_not_found(ref: str) -> str:
-    return f"⚠️ No task found with reference {ref.upper()}. Check the Ref and try again."
+    return f"⚠️ No task found with Task ID {ref.upper()}. Check the Task ID and try again."
 
 
 def already_completed(ref: str) -> str:
@@ -288,10 +329,10 @@ def no_pending_tasks() -> str:
 
 def disambiguation_body(tasks: list[dict]) -> str:
     return (f"You have {len(tasks)} pending tasks. Which one did you complete?\n\n"
-            f"Tap Choose task, or reply Done {tasks[0]['short_ref']} (with the Ref).")
+            f"Tap Choose task, or reply DONE {tasks[0]['short_ref']} (with the Task ID).")
 
 
 def disambiguation_text(tasks: list[dict]) -> str:
     lines = [f"{i}. {t['short_ref']}: {t['task_text']}" for i, t in enumerate(tasks, start=1)]
     return (f"You have {len(tasks)} pending tasks:\n" + "\n".join(lines) +
-            f"\n\nReply Done with the Ref, e.g. Done {tasks[0]['short_ref']}")
+            f"\n\nReply DONE with the Task ID, e.g. DONE {tasks[0]['short_ref']}")

@@ -48,16 +48,24 @@ replies work as before.
 - **Escalation:** start + 4h, sent to the **creator**. For a self-assigned task it goes to the person's "Reports to" manager, or is skipped if they have none.
 - **Overdue** is a separate rule: an open task past its due time. It is shown in the app, but doesn't send a message.
 - **Completing or cancelling** stops every reminder and escalation that hasn't gone out yet.
+- **In Progress** (reply `IN PROGRESS` on WhatsApp, or Start in the app) also stops reminders and escalation;
+  overdue tracking by due time continues.
+- **WhatsApp replies:** `IN PROGRESS` and `DONE` (any case, optionally with the Task ID, e.g. `DONE T-0012`).
+  Only the assignee can update a task from WhatsApp; with several open tasks the bot asks which one.
+  Anything else gets a short help message. Duplicate webhooks are processed once.
 - **After downtime:** only the latest due stage is sent; the earlier ones are marked skipped.
 - **Duplicate sends** can't happen: there is one row per task per stage, plus row locking.
 
 ## One-time setup (test project first, then production)
 
 ### 1. Supabase SQL Editor
-1. Run `backend/database/migrations/008_task_management.sql`, then `009_client_outlets_logins.sql`, then `010_completion_notices.sql`, then `011_assignment_confirmation.sql`. Both are safe to run again and
+1. Run `backend/database/migrations/008_task_management.sql`, then `009_client_outlets_logins.sql`, then `010_completion_notices.sql`, then `011_assignment_confirmation.sql`, then `012_escalation_and_progress.sql`. All are safe to run again and
    never delete data. 009 adds client outlets (brand, Swiggy ID, Zomato ID, area, city, assigned user), the
    "must change password" flag and password-reset dates for login accounts, and the WhatsApp 131047 template resend.
-2. Open `backend/database/setup/setup_foresight_team.sql`, replace `REPLACE_WITH_EMAIL` with the first Admin's login email, and run it.
+   012: escalation always finds a recipient (creator; for personal tasks the next person up the reporting line;
+   at the top of the hierarchy, the person themselves), WhatsApp IN PROGRESS replies, and the Team field.
+2. Optional: run `backend/database/setup/org_hierarchy.sql` to set the Sales / Operations structure.
+3. Open `backend/database/setup/setup_foresight_team.sql`, replace `REPLACE_WITH_EMAIL` with the first Admin's login email, and run it.
 
 ### 2. Supabase → Authentication
 1. **Sign In / Providers → Email:** keep it enabled, and turn **off** "Allow new users to sign up". Only Admins create logins.

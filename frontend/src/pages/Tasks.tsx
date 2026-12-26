@@ -4,6 +4,13 @@ import { AnimatePresence, motion } from "framer-motion";
 import { api, Client, download, Employee, Kpis, qs, TaskRow } from "../api";
 import { useMe } from "../auth";
 import { fmtDateTime, relative } from "../format";
+
+/** Date on the first line, time below: same value as before, narrower column. */
+function DT({ v }: { v: string | null | undefined }) {
+  const full = fmtDateTime(v);
+  const m = /^(.*\d{4})[ ,]+(.+)$/.exec(full);
+  return m ? <span className="dt">{m[1]}<span className="dt-time">{m[2]}</span></span> : <>{full}</>;
+}
 import { Icon } from "../components/icons";
 import { Detail, Timeline, useTaskActions } from "../components/task-parts";
 import { Drawer, Empty, ErrorBox, PageHeader, Pager, PriorityBadge, SkeletonRows, StatusBadge, Tabs, useLoad, useToast } from "../components/ui";
@@ -192,15 +199,15 @@ export function Tasks() {
                         {wide && <td>{t.client?.name ?? "—"}</td>}
                         <td className="nowrap">{t.assigned_to.name}{!wide && <div className="muted small">by {t.created_by.name}</div>}</td>
                         {wide && <td className="nowrap">{t.created_by.name}</td>}
-                        <td className="nowrap">{fmtDateTime(t.created_at)}</td>
-                        {wide && <td className="nowrap">{fmtDateTime(t.start_at)}</td>}
-                        <td className={`nowrap${t.display_status === "overdue" ? " text-red" : ""}`}>{fmtDateTime(t.due_at)}</td>
-                        {wide && <td className="nowrap">{fmtDateTime(t.completed_at)}</td>}
+                        <td className="nowrap"><DT v={t.created_at} /></td>
+                        {wide && <td className="nowrap"><DT v={t.start_at} /></td>}
+                        <td className={`nowrap${t.display_status === "overdue" ? " text-red" : ""}`}><DT v={t.due_at} /></td>
+                        {wide && <td className="nowrap"><DT v={t.completed_at} /></td>}
                         <td><StatusBadge s={t.display_status} /></td>
                         <td><PriorityBadge p={t.priority} /></td>
                         {wide ? <><td className="num">{t.reminder_count}</td><td className="num">{t.escalation_count}</td></>
                           : <td className="num nowrap">{t.reminder_count} · {t.escalation_count}</td>}
-                        {wide && <><td className="nowrap">{fmtDateTime(t.last_reminder_at)}</td><td className="nowrap">{fmtDateTime(t.last_escalation_at)}</td></>}
+                        {wide && <><td className="nowrap"><DT v={t.last_reminder_at} /></td><td className="nowrap"><DT v={t.last_escalation_at} /></td></>}
                         <td className="nowrap" onClick={(e) => e.stopPropagation()}>
                           <div className="row" style={{ gap: 6 }}>
                             {t.can_manage && t.status === "pending" && t.progress === "not_started" &&

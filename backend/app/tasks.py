@@ -8,7 +8,8 @@ from app.config import Settings
 from app.db import Repository
 from app.notifier import Notifier
 from app.parser import (Completion, DirectMessageParser, GroupMessageParser, Inbound, InputParser,
-                        looks_like_assignment_attempt, normalize_number, parse_completion)
+                        StartWork, looks_like_assignment_attempt, normalize_number, parse_completion,
+                        parse_start)
 from app.timeutil import from_unix
 from app.whatsapp import WhatsAppClient, mask
 
@@ -127,33 +128,42 @@ class InboundService:
             task_id = await self._handle_completion(inbound, sender, completion)
             return "processed", task_id
 
+        start = parse_start(inbound)
+        if start is not None:
+            task_id = await self._handle_start(inbound, sender, start)
+            return "processed", task_id
+
         is_leader = sender["role"] in LEADER_ROLES
         if inbound.msg_type == "text" and is_leader and not self.s.whatsapp_task_creation:
             # Tasks are created in the web app now; point leaders there instead of parsing the message.
-            if looks_like_assignment_attempt(inbound.text) or inbound.text.lower() == "help":
+            if looks_like_assignment_attempt(inbound.text):
                 await self._reply(inbound, M.create_in_web_app(self.s.public_app_url))
                 return "processed", None
-            return "ignored", None
+            return await self._unknown_command(inbound)
         if inbound.msg_type == "text" and is_leader:
             parser = self.group_parser if inbound.group_id else self.direct_parser
             assignment = parser.parse_assignment(inbound, await self.repo.get_directory())
             if assignment is not None:
                 task_id = await self._handle_assignment(inbound, sender, assignment)
                 return "processed", task_id
-            if looks_like_assignment_attempt(inbound.text) or inbound.text.lower() == "help":
+            if looks_like_assignment_attempt(inbound.text):
                 await self._reply(inbound, M.assign_help())
                 return "processed", None
-            return "ignored", None
+            return await self._unknown_command(inbound)
 
         if inbound.msg_type == "text" and looks_like_assignment_attempt(inbound.text):
             await self.repo.log_activity(None, "assignment_rejected_unauthorized", sender["id"],
                                          {"wa_message_id": inbound.wa_message_id})
             await self._reply(inbound, M.unauthorized_assign())
             return "processed", None
-        if inbound.text.lower() == "help":
-            await self._reply(inbound, M.employee_help())
-            return "processed", None
-        return "ignored", None
+        return await self._unknown_command(inbound)
+
+    async def _unknown_command(self, inbound: Inbound) -> tuple[str, str | None]:
+        """Text we don't understand (direct chat only): explain the two replies."""
+        if inbound.msg_type != "text" or not inbound.text or inbound.group_id:
+            return "ignored", None
+        await self._reply(inbound, M.employee_help())
+        return "processed", None
 
     # ================================================================ task creation
     async def _handle_assignment(self, inbound: Inbound, sender: dict, a) -> str | None:
@@ -210,6 +220,56 @@ class InboundService:
                                          "Choose task", rows, header="Which task is done?")
         if not result.ok:
             await self._reply(inbound, M.disambiguation_text(open_tasks))
+        return None
+
+    # ================================================================ IN PROGRESS
+    async def _handle_start(self, inbound: Inbound, sender: dict, w: StartWork) -> str | None:
+        if w.task_id:
+            return await self._start(inbound, sender, w.task_id, None)
+        if w.refs:
+            last = None
+            for ref in w.refs:
+                task = await self.repo.get_task_by_ref(ref)
+                if not task:
+                    await self._reply(inbound, M.task_not_found(ref))
+                    continue
+                last = await self._start(inbound, sender, task["id"], task) or last
+            return last
+
+        open_tasks = await self.repo.get_open_tasks(sender["id"])
+        not_started = [t for t in open_tasks if t.get("progress") != "in_progress"]
+        if not not_started:
+            await self._reply(inbound, M.no_tasks_to_start(open_tasks))
+            return None
+        if len(not_started) == 1:
+            return await self._start(inbound, sender, not_started[0]["id"], not_started[0])
+
+        await self.repo.log_activity(None, "start_disambiguation_sent", sender["id"],
+                                     {"open_tasks": [t["short_ref"] for t in not_started]})
+        rows = [(f"start:{t['id']}", t["short_ref"], t.get("title") or t["task_text"]) for t in not_started[:10]]
+        result = await self.wa.send_list(inbound.from_number, M.start_disambiguation_body(not_started),
+                                         "Choose task", rows, header="Which task are you starting?")
+        if not result.ok:
+            await self._reply(inbound, M.start_disambiguation_text(not_started))
+        return None
+
+    async def _start(self, inbound: Inbound, sender: dict, task_id: str, task: dict | None) -> str | None:
+        res = await self.repo.start_task(task_id, sender["id"], inbound.wa_message_id)
+        result, t = res.get("result"), res.get("task") or task or {}
+        ref = t.get("short_ref", "this task")
+        if result == "started":
+            await self._reply(inbound, M.started_ack(sender["name"], ref, t.get("title") or t.get("task_text") or "-"))
+            return task_id
+        if result == "already_in_progress":
+            await self._reply(inbound, M.already_in_progress(ref))
+        elif result == "unauthorized":
+            await self._reply(inbound, M.unauthorized_complete(ref, (t.get("assignee") or {}).get("name", "someone else")))
+        elif result == "already_completed":
+            await self._reply(inbound, M.already_completed(ref))
+        elif result == "cancelled":
+            await self._reply(inbound, M.task_cancelled(ref))
+        else:
+            await self._reply(inbound, M.task_not_found(ref))
         return None
 
     async def _complete(self, inbound: Inbound, sender: dict, task_id: str, task: dict | None) -> str | None:

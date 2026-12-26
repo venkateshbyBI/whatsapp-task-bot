@@ -6,38 +6,75 @@ import { useAuth } from "../auth";
 import { Icon } from "../components/icons";
 import { ThemeToggle } from "../components/Layout";
 import { PasswordInput } from "../components/ui";
-import { Lazy3D } from "../components/three/Lazy3D";
 
-/** Shown while the 3D scene loads, and on devices without WebGL. */
-function FoodFallback() {
-  const items = ["🍔", "🍕", "🍟", "🥪", "🍩", "🥤", "🌮", "🍦"];
+/** Subtle abstract geometry behind the brand panel (static SVG, no animation). */
+function GeoBackdrop() {
   return (
-    <div className="food-fallback" aria-hidden>
-      {items.map((f, i) => <span key={i} style={{ ["--i" as string]: i }}>{f}</span>)}
-    </div>
+    <svg className="auth-geo" viewBox="0 0 800 800" preserveAspectRatio="xMidYMid slice" aria-hidden>
+      <defs>
+        <pattern id="geo-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+          <path d="M40 0H0V40" fill="none" stroke="currentColor" strokeOpacity=".06" />
+        </pattern>
+        <linearGradient id="geo-o" x1="0" x2="1" y1="0" y2="1">
+          <stop offset="0" stopColor="#F97316" stopOpacity=".28" /><stop offset="1" stopColor="#F97316" stopOpacity="0" />
+        </linearGradient>
+        <linearGradient id="geo-b" x1="1" x2="0" y1="0" y2="1">
+          <stop offset="0" stopColor="#3B82F6" stopOpacity=".22" /><stop offset="1" stopColor="#3B82F6" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <rect width="800" height="800" fill="url(#geo-grid)" />
+      <polygon points="520,40 800,40 800,360" fill="url(#geo-b)" />
+      <polygon points="0,520 0,800 320,800" fill="url(#geo-o)" />
+      <circle cx="640" cy="560" r="150" fill="none" stroke="#3B82F6" strokeOpacity=".16" />
+      <circle cx="640" cy="560" r="96" fill="none" stroke="#F97316" strokeOpacity=".18" />
+      <path d="M80 200 L260 120 L420 220" fill="none" stroke="#F97316" strokeOpacity=".22" strokeWidth="1.5" />
+      <circle cx="80" cy="200" r="3.5" fill="#F97316" fillOpacity=".5" />
+      <circle cx="260" cy="120" r="3.5" fill="#3B82F6" fillOpacity=".55" />
+      <circle cx="420" cy="220" r="3.5" fill="#F97316" fillOpacity=".5" />
+    </svg>
   );
 }
 
-const loadScene = () => import("../components/three/FoodScene");
+const FEATURES: [string, string, string][] = [
+  ["tasks", "Task assignment", "Clear owners, start times and deadlines for every task."],
+  ["whatsapp", "WhatsApp automation", "Reminders, escalations and status replies on WhatsApp."],
+  ["chart", "Live reporting", "Client, team and employee performance in one place."],
+];
 
 export function AuthCard({ title, subtitle, children, icon }: { title: string; subtitle?: ReactNode; children: ReactNode; icon?: ReactNode }) {
-  const compact = typeof window !== "undefined" && window.innerWidth < 1024;
   return (
     <div className="auth-page">
       <div className="auth-theme"><ThemeToggle /></div>
-      <div className="auth-scene">
-        <Lazy3D load={loadScene} props={{ compact }} label="Burgers, pizza, fries and other restaurant food floating in 3D" fallback={<FoodFallback />}
-          style={{ position: "absolute", inset: 0 }} />
-      </div>
-      <div className="auth-side">
-        <motion.div className="auth-card" initial={{ opacity: 0, y: 24, scale: .98 }} animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ type: "spring", stiffness: 260, damping: 26 }}>
-          <div className="auth-brand">
-            {icon ?? <img src="/foresight-mark.png" alt="" className="auth-logo-mark" />}
+      <aside className="auth-hero">
+        <GeoBackdrop />
+        <div className="auth-hero-inner">
+          <div className="auth-hero-brand">
+            <img src="/foresight-mark.png" alt="" className="auth-hero-mark" />
             <div className="auth-wordmark">
               <div className="brand-name">FORESIGHT</div>
               <div className="brand-sub">CONSULTING</div>
             </div>
+          </div>
+          <div className="auth-hero-copy">
+            <div className="eyebrow">Internal Operations Management System</div>
+            <h2 className="auth-hero-title">Intelligent Operations.<br />Better Business Performance.</h2>
+            <p className="auth-hero-text">
+              The Foresight Consulting workspace for assigning work, tracking deadlines across restaurant
+              partner accounts and keeping every team accountable, with WhatsApp reminders and escalations built in.
+            </p>
+          </div>
+          <ul className="auth-features">
+            {FEATURES.map(([ic, t, d]) => (
+              <li key={t}><span className="auth-feature-ico"><Icon name={ic} size={16} /></span><div><b>{t}</b><span>{d}</span></div></li>
+            ))}
+          </ul>
+          <p className="auth-hero-foot">foresightconsulting.in</p>
+        </div>
+      </aside>
+      <div className="auth-side">
+        <motion.div className="auth-card" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .3, ease: [0.2, 0.8, 0.2, 1] }}>
+          <div className="auth-brand">
+            {icon ?? <img src="/foresight-mark.png" alt="Foresight Consulting" className="auth-logo-mark" />}
           </div>
           <h1>{title}</h1>
           {subtitle && <p className="muted center" style={{ margin: 0 }}>{subtitle}</p>}
@@ -81,7 +118,7 @@ export function Login() {
   };
 
   return (
-    <AuthCard title="Welcome back" subtitle="Sign in with the email your Admin registered for you.">
+    <AuthCard title="Welcome back" subtitle="Sign in to your workspace.">
       <form onSubmit={submit} className="form" noValidate>
         {notice && !error && <div className="alert alert-success" role="status">{notice}</div>}
         {error && <motion.div className="alert alert-error" role="alert" initial={{ x: -8 }} animate={{ x: [8, -6, 4, 0] }} transition={{ duration: .35 }}>{error}</motion.div>}
@@ -105,9 +142,10 @@ export function Login() {
         <button className="btn btn-primary btn-block" disabled={busy}>
           {busy ? <><span className="spin" style={{ width: 16, height: 16, borderTopColor: "#fff" }} /> Signing in…</> : <>Sign in <Icon name="arrowRight" size={17} /></>}
         </button>
-        <p className="muted small center" style={{ margin: 0 }}>
-          <Icon name="shield" size={13} /> Accounts are created by your Admin. Sign-ups are closed.
-        </p>
+        <div className="auth-notice">
+          <Icon name="shield" size={15} />
+          <span>Authorised Foresight Consulting staff only. Accounts are created by your Admin; activity is logged.</span>
+        </div>
       </form>
     </AuthCard>
   );

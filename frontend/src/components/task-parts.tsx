@@ -23,7 +23,7 @@ export function describe(a: Activity, t: TaskFull): { text: string; tone: string
   const kind = KIND_LABELS[String(m.kind)] ?? String(m.kind ?? "");
   switch (a.action) {
     case "task_created": return { icon: "plus", text: `${who} created the task and assigned it to ${t.assignee.name}${m.channel === "web" ? "" : ` (via WhatsApp ${m.channel})`}.`, tone: "blue" };
-    case "status_changed": return { icon: "refresh", text: `${who} changed the status from ${STATUS_LABELS[String(m.from)]} to ${STATUS_LABELS[String(m.to)]}.`, tone: "indigo" };
+    case "status_changed": return { icon: "refresh", text: `${who} changed the status from ${STATUS_LABELS[String(m.from)]} to ${STATUS_LABELS[String(m.to)]}${m.source === "whatsapp" ? " by replying on WhatsApp" : ""}.${m.to === "in_progress" ? " Reminders paused." : ""}`, tone: "indigo" };
     case "notification_sent": return { icon: m.kind === "escalation" ? "zap" : "send", text: `WhatsApp ${kind.toLowerCase()} sent${m.channel ? ` (${m.channel === "template" ? "approved template" : "message"})` : ""}.`, tone: m.kind === "escalation" ? "red" : "orange" };
     case "notification_retry_scheduled": return { icon: "refresh", text: `WhatsApp ${kind.toLowerCase()} failed on attempt ${m.attempt}; it will be retried. ${m.error ?? ""}`, tone: "amber" };
     case "notification_failed": return { icon: "x", text: `WhatsApp ${kind.toLowerCase()} failed: ${m.error ?? "unknown error"}`, tone: "red" };
@@ -33,6 +33,7 @@ export function describe(a: Activity, t: TaskFull): { text: string; tone: string
     case "task_completed": return { icon: "check", text: `${who} marked the task completed${m.source === "whatsapp" ? " by replying on WhatsApp" : " in the app"}${m.was_overdue ? " (after the due time)" : ""}. All remaining reminders stopped.`, tone: "green" };
     case "task_cancelled": return { icon: "ban", text: `${who} cancelled the task${m.reason ? `: ${m.reason}` : ""}. All remaining reminders stopped.`, tone: "slate" };
     case "task_updated": return { icon: "edit", text: `${who} edited the task details.`, tone: "blue" };
+    case "progress_rejected_unauthorized": return { icon: "shield", text: `${who} tried to mark the task In Progress on WhatsApp but isn't the assignee.`, tone: "amber" };
     case "completion_rejected_unauthorized": return { icon: "shield", text: `${who} tried to complete the task but isn't allowed to.`, tone: "amber" };
     case "test_age_simulated": return { icon: "clock", text: `Test: task age set to ${m.minutes} minutes.`, tone: "slate" };
     default: return { icon: "info", text: `${a.action.replace(/_/g, " ")}${a.actor ? ` · ${who}` : ""}`, tone: "slate" };

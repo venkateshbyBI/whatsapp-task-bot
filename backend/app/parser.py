@@ -82,6 +82,35 @@ class Assignment:
     unresolved: list[str] = field(default_factory=list)
 
 
+@dataclass
+class StartWork:
+    refs: list[str] = field(default_factory=list)
+    task_id: str | None = None
+
+
+START_KEYS = {"progress", "inprogress", "started", "start", "starting"}
+START_WORDS = START_KEYS | {"in", "working", "work", "on", "begun", "begin", "mark", "as", "set", "status"}
+
+
+def parse_start(inbound: Inbound) -> StartWork | None:
+    """'IN PROGRESS', 'in-progress T-0012', 'Started 12' (any case). Other words → None (ordinary chat)."""
+    if inbound.interactive_id and inbound.interactive_id.startswith("start:"):
+        return StartWork(task_id=inbound.interactive_id.removeprefix("start:"))
+    cleaned = re.sub(r"[^\w\s#-]", " ", inbound.text.lower()).replace("in-progress", "inprogress")
+    tokens = [t for t in re.split(r"[\s,]+", cleaned) if t]
+    if not tokens or not any(t in START_KEYS for t in tokens):
+        return None
+    refs: list[str] = []
+    for t in tokens:
+        if t in START_WORDS or t in FILLER_WORDS:
+            continue
+        if REF_TOKEN.match(t):
+            refs.append(t)
+            continue
+        return None
+    return StartWork(refs=refs)
+
+
 def parse_completion(inbound: Inbound) -> Completion | None:
     if inbound.interactive_id and inbound.interactive_id.startswith("done:"):
         return Completion(task_id=inbound.interactive_id.removeprefix("done:"))

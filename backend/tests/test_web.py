@@ -174,7 +174,7 @@ def test_free_form_assignment_text_inside_window(web, seeds, graph):
     body = graph.to(RAVI)[-1]["text"]["body"]
     assert body.startswith("Hi Ravi,\n\nA new task has been assigned to you by Arun.")
     assert "Client: Seeds Lifestyle\nTask: Create Beta Report" in body
-    assert "Due Date: 21-12-2030\nDue Time: 05:00 PM" in body
+    assert "Task ID: T-0001\nDeadline: 21-12-2030 05:00 PM\nStatus: Pending" in body
 
 
 # ---------------------------------------------------------------- reminders from the start time
@@ -203,31 +203,40 @@ def test_reminders_count_from_start_time(web, seeds, graph):
 
 def test_escalation_goes_to_creator_with_status(web, seeds, graph):
     post_webhook(web, text_payload(MUKESH, "hi"))                             # free-form so we can read it
-    t = create(web, MUKESH, RAVI, seeds)["task"]
-    web.post(f"/api/tasks/{t['id']}/status", headers=h(RAVI), json={"status": "in_progress"})
+    create(web, MUKESH, RAVI, seeds)
     set_times("T-0001", created_min_ago=241, start_min_ago=241)
     run_scheduler(web)
     run_scheduler(web)
-    esc = [m for m in graph.to(MUKESH) if m["type"] == "text" and "not been completed" in m["text"]["body"]]
+    esc = [m for m in graph.to(MUKESH) if m["type"] == "text" and "Escalation Alert!" in m["text"]["body"]]
     assert len(esc) == 1
     assert any("Task assigned to Ravi" in m["text"]["body"] for m in graph.to(MUKESH))   # assigner confirmation
     body = esc[0]["text"]["body"]
-    assert body.startswith("Hi Mukesh,\n\nTask assigned to Ravi has not been completed within the expected time.")
-    assert "Client: Seeds Lifestyle" in body and "Task Status: In Progress" in body and "Elapsed Time: 4 hours" in body
+    assert body.startswith("Hi Mukesh,\n\nEscalation Alert!\n\nThe following task has not been completed")
+    assert "Client: Seeds Lifestyle" in body and "Assigned To: Ravi\nCreated By: Mukesh" in body
+    assert "Current Status: Pending" in body
     assert [notif("T-0001", k)[0] for k in ("reminder_1", "reminder_2", "reminder_3")] == ["skipped"] * 3
     row = web.get("/api/tasks", headers=h(MUKESH)).json()["rows"][0]
     assert row["escalation_count"] == 1 and row["last_escalation_at"] is not None
 
 
 def test_self_assigned_task_escalates_to_reporting_manager(web, seeds, graph):
-    create(web, RAVI, RAVI, seeds, title="Personal")
+    create(web, RAVI, RAVI, seeds, title="Personal")                          # Ravi -> Arun (TL)
+    create(web, ARUN, ARUN, seeds, title="TL personal")                       # Arun -> Mukesh (Manager)
     create(web, ADMIN, ADMIN, seeds, title="Admin personal")                  # Admin reports to nobody
-    for ref in ("T-0001", "T-0002"):
+    for ref in ("T-0001", "T-0002", "T-0003"):
         set_times(ref, created_min_ago=245, start_min_ago=245)
     run_scheduler(web)
     assert notif("T-0001", "escalation")[:2] == ("sent", ARUN)
-    status, number, error = notif("T-0002", "escalation")
-    assert status == "skipped" and "no reporting manager" in error
+    assert notif("T-0002", "escalation")[:2] == ("sent", MUKESH)
+    assert notif("T-0003", "escalation")[:2] == ("sent", ADMIN)               # never silently skipped
+
+
+def test_self_assigned_escalation_skips_inactive_boss(web, seeds, graph):
+    sql("update employees set is_active = false where whatsapp_number = %s", ARUN)
+    create(web, RAVI, RAVI, seeds, title="Personal")
+    set_times("T-0001", created_min_ago=245, start_min_ago=245)
+    run_scheduler(web)
+    assert notif("T-0001", "escalation")[:2] == ("sent", MUKESH)              # next person up the chain
 
 
 # ---------------------------------------------------------------- status and completion
@@ -256,7 +265,7 @@ def test_whatsapp_done_still_closes_web_task(web, seeds, graph):
     create(web, ARUN, RAVI, seeds)
     post_webhook(web, text_payload(RAVI, "Done"))
     assert sql("select status from tasks where short_ref = 'T-0001'")[0][0] == "completed"
-    assert graph.to(RAVI)[-1]["text"]["body"].startswith("Task completed successfully")
+    assert graph.to(RAVI)[-1]["text"]["body"].startswith("Hi Ravi,\n\nYour task has been successfully completed.")
 
 
 def test_status_changes_are_logged(web, seeds):
@@ -264,7 +273,8 @@ def test_status_changes_are_logged(web, seeds):
     web.post(f"/api/tasks/{t['id']}/status", headers=h(RAVI), json={"status": "in_progress"})
     web.post(f"/api/tasks/{t['id']}/status", headers=h(RAVI), json={"status": "in_progress"})   # no-op
     acts = [(a["action"], a["metadata"]) for a in web.get(f"/api/tasks/{t['id']}", headers=h(RAVI)).json()["activity"]]
-    assert acts.count(("status_changed", {"from": "not_started", "to": "in_progress"})) == 1
+    assert acts.count(("status_changed", {"from": "not_started", "to": "in_progress", "source": "web"})) == 1
+    assert sql("select started_at is not null from tasks where short_ref = 'T-0001'")[0][0]
 
 
 def test_cancel_and_edit_permissions(web, seeds, graph):
@@ -442,7 +452,7 @@ def test_whatsapp_done_sends_ack_and_one_notice(web, seeds, graph):
     create(web, ARUN, RAVI, seeds)                                  # creator Arun is also Ravi's TL
     graph.sent.clear()
     post_webhook(web, text_payload(RAVI, "Done"))
-    assert graph.to(RAVI)[-1]["text"]["body"].startswith("Task completed successfully")
+    assert graph.to(RAVI)[-1]["text"]["body"].startswith("Hi Ravi,\n\nYour task has been successfully completed.")
     [m] = graph.to(ARUN)
     assert "Ravi" in _body(m) and "T-0001" in _body(m)
     assert m["type"] == "text" or m["template"]["name"] == "task_completed_v1"   # template outside the 24h window

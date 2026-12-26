@@ -18,6 +18,12 @@ const TITLES: Record<string, string> = {
   clients: "Clients", employees: "Employees", settings: "System settings", profile: "My profile",
 };
 
+/** Breadcrumb section for each page (matches the sidebar groups). */
+const SECTION: Record<string, string> = {
+  "": "Workspace", tasks: "Workspace", team: "Workspace", monitoring: "Insights", reports: "Insights",
+  clients: "Administration", employees: "Administration", settings: "Administration", profile: "Account",
+};
+
 function Item({ to, icon, children, end, not }: { to: string; icon: string; children: ReactNode; end?: boolean; not?: string }) {
   const loc = useLocation();
   return (
@@ -138,7 +144,19 @@ export function Layout() {
             <Icon name="menu" size={20} />
           </button>
           <img src="/foresight-mark.png" alt="" className="topbar-mark" />
-          <div className="crumb"><span className="hide-sm">Foresight · </span><b>{title}</b></div>
+          <nav className="crumb" aria-label="Breadcrumb">
+            <span className="crumb-part hide-sm">Foresight</span>
+            <Icon name="chevronRight" size={13} className="crumb-sep hide-sm" />
+            <span className="crumb-part hide-sm">{SECTION[seg] ?? "Workspace"}</span>
+            {seg === "tasks" && loc.pathname !== "/tasks" && (
+              <>
+                <Icon name="chevronRight" size={13} className="crumb-sep hide-sm" />
+                <NavLink to="/tasks" className="crumb-part crumb-link hide-sm">{me.role === "employee" ? "My tasks" : "Tasks"}</NavLink>
+              </>
+            )}
+            <Icon name="chevronRight" size={13} className="crumb-sep hide-sm" />
+            <b aria-current="page">{title}</b>
+          </nav>
           <div className="topbar-actions">
             {seg !== "tasks" || loc.pathname === "/tasks" ? (
               <button className="btn btn-primary btn-sm hide-xs" onClick={() => nav("/tasks/new")}><Icon name="plus" size={16} /> New task</button>

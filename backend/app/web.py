@@ -45,6 +45,7 @@ ERRORS: dict[str, tuple[int, str]] = {
     "duplicate": (409, "That already exists (name, email or WhatsApp number is in use)."),
     "invalid": (400, "Some values are not valid."),
     "invalid_role": (400, "Choose a valid role."),
+    "invalid_team": (400, "Choose a valid team."),
     "invalid_email": (400, "Enter a valid email address."),
     "invalid_reports_to": (400, "Choose a valid 'Reports to' person."),
     "reporting_cycle": (400, "That reporting line would create a loop."),
@@ -112,6 +113,7 @@ class EmployeeIn(BaseModel):
     role: Literal["admin", "manager", "team_leader", "employee"] = "employee"
     reports_to: UUID | None = None
     designation: str | None = Field(None, max_length=80)
+    team: Literal["management", "sales", "operations"] | None = None
     is_active: bool = True
 
 

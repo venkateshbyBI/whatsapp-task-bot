@@ -73,9 +73,9 @@ def test_04_to_07_reminders_and_escalation(client, graph):
     to_arun = graph.to(ARUN)
     assert len(to_arun) == 1 and to_arun[0]["type"] == "text"                # Arun messaged < 24h ago
     body = to_arun[0]["text"]["body"]
-    assert body.startswith("Hi Arun,\n\nTask assigned to Ravi has not been completed within the expected time.")
-    assert "Task: Create beta report" in body and "Ref: T-0001" in body and "Elapsed Time: 4 hours" in body
-    assert "Task Status: Not Started" in body and "connect with Ravi" in body
+    assert body.startswith("Hi Arun,\n\nEscalation Alert!")
+    assert "Task: Create beta report\nTask ID: T-0001\nAssigned To: Ravi\nCreated By: Arun" in body
+    assert "Current Status: Pending" in body and "Please follow up with the assigned employee" in body
     assert task_row("T-0001")[2] is not None and len(graph.to(RAVI)) == 3
 
 
@@ -89,7 +89,7 @@ def test_08_to_11_done_completes_and_stops_everything(client, graph):
     status, _, _, completed_at, _, completion_msg = task_row("T-0001")
     assert status == "completed" and completed_at is not None and completion_msg == "wamid.DONE.1"
     ack = graph.to(RAVI)[-1]
-    assert ack["type"] == "text" and ack["text"]["body"].startswith("Task completed successfully. Thank you!")
+    assert ack["type"] == "text" and ack["text"]["body"].startswith("Hi Ravi,\n\nYour task has been successfully completed.")
 
     graph.sent.clear()
     for minutes in (121, 181, 241, 400):
@@ -189,11 +189,13 @@ def test_16_unauthorized_completion_and_assignment_rejected(client, graph):
     assign(client)
     post_webhook(client, text_payload(PRIYA, "Done T-0001"))
     assert task_row("T-0001")[0] == "pending"
-    assert "can't close T-0001" in graph.to(PRIYA)[-1]["text"]["body"]
+    assert "can't update T-0001" in graph.to(PRIYA)[-1]["text"]["body"]
     post_webhook(client, text_payload(PRIYA, "TASK @Ravi do my work"))
     assert sql("select count(*) from tasks")[0][0] == 1
     assert "Only team leaders" in graph.to(PRIYA)[-1]["text"]["body"]
-    post_webhook(client, text_payload(ARUN, "done T-0001"))                    # the assigning TL may close it
+    post_webhook(client, text_payload(ARUN, "done T-0001"))                    # WhatsApp: assignee only
+    assert task_row("T-0001")[0] == "pending"
+    post_webhook(client, text_payload(RAVI, "done T-0001"))
     assert task_row("T-0001")[0] == "completed"
 
 
@@ -252,7 +254,7 @@ def test_reminders_use_free_form_inside_window(client, graph):
     age(client, "T-0001", 61)
     run_scheduler(client)
     last = graph.to(RAVI)[-1]
-    assert last["type"] == "text" and last["text"]["body"].startswith("Hi Ravi,\n\nYour task is still pending.")
+    assert last["type"] == "text" and last["text"]["body"].startswith("Hi Ravi,\n\nReminder: your task is still pending.")
 
 
 def test_test_allowlist_blocks_other_numbers(make_client, graph):

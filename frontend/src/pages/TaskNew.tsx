@@ -83,7 +83,7 @@ export function TaskNew() {
     { label: "Reminder 1", at: new Date(effStart + 3600e3).toISOString(), icon: "bell", tone: "purple" },
     { label: "Reminder 2", at: new Date(effStart + 2 * 3600e3).toISOString(), icon: "bell", tone: "purple" },
     { label: "Final reminder", at: new Date(effStart + 3 * 3600e3).toISOString(), icon: "bell", tone: "amber" },
-    { label: "Escalation to creator", at: new Date(effStart + 4 * 3600e3).toISOString(), icon: "zap", tone: "orange" },
+    { label: "Escalation (creator, or the assignee's manager for personal tasks)", at: new Date(effStart + 4 * 3600e3).toISOString(), icon: "zap", tone: "orange" },
   ] : [];
 
   if (clients.loading || people.loading) return <div className="card"><SkeletonRows rows={10} /></div>;
@@ -204,7 +204,7 @@ export function TaskNew() {
                 </li>
               ))}
             </ol>
-            <p className="muted small" style={{ margin: "10px 0 0" }}>Reminders stop the moment the task is marked completed — in the app or by replying “done” on WhatsApp.</p>
+            <p className="muted small" style={{ margin: "10px 0 0" }}>Reminders and escalation stop as soon as the task is In Progress or Completed — in the app, or by replying IN PROGRESS or DONE on WhatsApp.</p>
           </motion.section>
         </div>
       </div>

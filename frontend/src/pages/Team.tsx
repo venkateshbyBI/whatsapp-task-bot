@@ -3,20 +3,20 @@ import { Link, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { api, Employee, qs, ReportRow } from "../api";
 import { useMe } from "../auth";
-import { ROLE_LABELS } from "../format";
+import { ROLE_LABELS, TEAM_LABELS } from "../format";
 import { Icon } from "../components/icons";
-import { Lazy3D, StaticFallback } from "../components/three/Lazy3D";
 import { Avatar, Empty, ErrorBox, PageHeader, RoleBadge, SkeletonRows, Tabs, useLoad } from "../components/ui";
 
-const loadOrg = () => import("../components/three/OrgScene");
-type View = "tree" | "list" | "3d";
+type View = "chart" | "tree" | "list";
+const TEAM_ORDER = ["sales", "operations"] as const;
+const ROLE_COLOR: Record<string, string> = { admin: "#F97316", manager: "#8B5CF6", team_leader: "#3B82F6", employee: "#94A3B8" };
 
 export function Team() {
   const me = useMe();
   const nav = useNavigate();
   const people = useLoad(() => api<Employee[]>("/employees"), []);
   const stats = useLoad(() => api<{ rows: ReportRow[] }>("/reports?group=employee"), []);
-  const [view, setView] = useState<View>("tree");
+  const [view, setView] = useState<View>(() => (typeof window !== "undefined" && window.innerWidth < 760 ? "tree" : "chart"));
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [q, setQ] = useState("");
 
@@ -38,8 +38,29 @@ export function Team() {
     roots.forEach(walk);
     return out;
   }, [roots, kidsOf]);
-  const nodes3d = useMemo(() => visible.map((p) => ({ id: p.id, name: p.name, role: p.role, parent: p.reports_to?.id ?? null,
-    sub: `${ROLE_LABELS[p.role]} · ${byId.get(p.id)?.pending ?? 0} open` })), [visible, byId]);
+  // Org chart sections, built only from the real reporting lines and each person's Team field.
+  const chart = useMemo(() => {
+    const vis = new Set(visible.map((p) => p.id));
+    const inTeam = (p: Employee, t: string) => p.team === t;
+    const leaders = me.role === "admin"
+      ? (visible.some((p) => p.team === "management") ? visible.filter((p) => p.team === "management")
+        : roots)
+      : [];
+    const teams = TEAM_ORDER.map((t) => ({
+      team: t,
+      heads: visible.filter((p) => inTeam(p, t) && !(p.reports_to && vis.has(p.reports_to.id) && list.find((x) => x.id === p.reports_to!.id)?.team === t)),
+    })).filter((x) => x.heads.length > 0);
+    // Everyone already drawn (leaders + team subtrees); the rest go under "Other".
+    const drawn = new Set<string>(leaders.map((p) => p.id));
+    const mark = (p: Employee, seen = new Set<string>()) => {
+      if (seen.has(p.id)) return; seen.add(p.id); drawn.add(p.id); (kidsOf.get(p.id) ?? []).forEach((k) => mark(k, seen));
+    };
+    teams.forEach((t) => t.heads.forEach((h) => mark(h)));
+    const rest = visible.filter((p) => !drawn.has(p.id));
+    const restIds = new Set(rest.map((p) => p.id));
+    const otherHeads = rest.filter((p) => !(p.reports_to && restIds.has(p.reports_to.id)));
+    return { leaders, teams, otherHeads, own: me.role === "admin" ? [] : roots };
+  }, [visible, roots, list, kidsOf, me.role]);
 
   if (people.loading || stats.loading) return <div className="card"><SkeletonRows rows={8} /></div>;
   if (people.error || stats.error) return <ErrorBox error={(people.error || stats.error)!} onRetry={() => { people.reload(); stats.reload(); }} />;
@@ -97,6 +118,39 @@ export function Team() {
     );
   };
 
+  const PersonCard = ({ p }: { p: Employee }) => {
+    const r = byId.get(p.id);
+    const hit = !!ql && matches(p);
+    return (
+      <button type="button" className={`ocard${hit ? " hit" : ""}`} style={{ ["--role" as string]: ROLE_COLOR[p.role] }}
+        onClick={() => nav(`/tasks${qs({ assignee_id: p.id })}`)} title={`Open ${p.name}'s tasks`}>
+        <Avatar name={p.name} size="sm" tone={p.role === "admin" ? undefined : "blue"} />
+        <span className="ocard-meta">
+          <b>{p.name}{p.id === me.id && <span className="you">You</span>}</b>
+          <span>{p.designation && p.designation !== ROLE_LABELS[p.role] ? p.designation : ROLE_LABELS[p.role]}</span>
+        </span>
+        <span className="ocard-count" title="Open tasks"><b className={r?.overdue ? "text-red" : undefined}>{r?.pending ?? 0}</b><i>open</i></span>
+      </button>
+    );
+  };
+
+  const ChartNode = ({ p, path }: { p: Employee; path: Set<string> }) => {
+    if (path.has(p.id)) return null;
+    const kids = kidsOf.get(p.id) ?? [];
+    const next = new Set(path).add(p.id);
+    const leads = p.role === "manager" || p.role === "team_leader";
+    return (
+      <li>
+        <PersonCard p={p} />
+        {kids.length > 0 ? (
+          <ul>{kids.map((k) => <ChartNode key={k.id} p={k} path={next} />)}</ul>
+        ) : leads ? (
+          <ul><li><div className="ocard placeholder">Team members to be added</div></li></ul>
+        ) : null}
+      </li>
+    );
+  };
+
   return (
     <>
       <PageHeader title={me.role === "admin" ? "Organization" : "My team"} eyebrow="People"
@@ -104,9 +158,9 @@ export function Team() {
         actions={me.permissions.manage_employees ? <Link to="/employees" className="btn"><Icon name="people" size={15} /> Manage employees</Link> : undefined} />
 
       <div className="toolbar">
-        <Tabs id="orgview" value={view} onChange={setView} items={[{ value: "tree", label: "Hierarchy" }, { value: "list", label: "List" }, { value: "3d", label: "3D view" }]} />
-        {view !== "3d" && <div className="input-icon search"><Icon name="search" size={16} />
-          <input type="search" placeholder="Find a person…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Find a person" /></div>}
+        <Tabs id="orgview" value={view} onChange={setView} items={[{ value: "chart", label: "Org chart" }, { value: "tree", label: "Hierarchy" }, { value: "list", label: "List" }]} />
+        <div className="input-icon search"><Icon name="search" size={16} />
+          <input type="search" placeholder="Find a person…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Find a person" /></div>
         {view === "tree" && allIds.length > 0 && (
           <div className="row" style={{ gap: 6 }}>
             <button className="btn btn-sm btn-ghost" onClick={() => setCollapsed(new Set())}>Expand all</button>
@@ -114,19 +168,69 @@ export function Team() {
           </div>
         )}
         <div className="legend row" style={{ marginLeft: "auto" }}>
-          {(["admin", "manager", "team_leader", "employee"] as const).map((r) => <span key={r} className="legend-item"><span className="sw" style={{ background: { admin: "#F15A24", manager: "#8B5CF6", team_leader: "#438BFA", employee: "#94A3B8" }[r] }} />{ROLE_LABELS[r]}</span>)}
+          {(["admin", "manager", "team_leader", "employee"] as const).map((r) => <span key={r} className="legend-item"><span className="sw" style={{ background: ROLE_COLOR[r] }} />{ROLE_LABELS[r]}</span>)}
         </div>
       </div>
 
-      {!visible.length ? <section className="card"><Empty title="Nobody to show" icon="org" /></section> : view === "tree" ? (
+      {!visible.length ? <section className="card"><Empty title="Nobody to show" icon="org" /></section> : view === "chart" ? (
+        <section className="card ochart-card">
+          <div className="ochart-scroll">
+            <div className="ochart-root">
+              {chart.leaders.length > 0 ? (
+                <ul className="otop">
+                  <li>
+                    <div className="ochart-level">
+                      <div className="ochart-label">Leadership</div>
+                      <div className="ochart-row">{chart.leaders.map((p) => <PersonCard key={p.id} p={p} />)}</div>
+                    </div>
+                    {chart.teams.length > 0 && (
+                      <ul className="oteams">
+                        {chart.teams.map((t) => (
+                          <li key={t.team}>
+                            <div className={`ochart-team team-${t.team}`}>
+                              <div className="ochart-team-head">{TEAM_LABELS[t.team]}</div>
+                              <ul className="ochart">{t.heads.map((h) => <ChartNode key={h.id} p={h} path={new Set()} />)}</ul>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </li>
+                </ul>
+              ) : chart.teams.length > 0 && (
+                <div className="ochart-teams">
+                  {chart.teams.map((t) => (
+                    <div key={t.team} className={`ochart-team team-${t.team}`}>
+                      <div className="ochart-team-head">{TEAM_LABELS[t.team]}</div>
+                      <ul className="ochart">{t.heads.map((h) => <ChartNode key={h.id} p={h} path={new Set()} />)}</ul>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {chart.own.length > 0 && <ul className="ochart">{chart.own.map((h) => <ChartNode key={h.id} p={h} path={new Set()} />)}</ul>}
+              {chart.otherHeads.length > 0 && (
+                <div className="ochart-level other">
+                  <div className="ochart-label">{chart.teams.length || chart.leaders.length ? "Not assigned to a team" : "Organization"}</div>
+                  <ul className="ochart">{chart.otherHeads.map((h) => <ChartNode key={h.id} p={h} path={new Set()} />)}</ul>
+                </div>
+              )}
+            </div>
+          </div>
+          {me.permissions.manage_employees && !list.some((p) => p.team) && (
+            <p className="muted small" style={{ margin: "12px 0 0" }}>
+              Tip: set each person's <b>Team</b> (Management, Sales or Operations) in Employees to group the chart by team.
+            </p>
+          )}
+        </section>
+      ) : view === "tree" ? (
         <section className="card">
           <div className="org-tree">{roots.map((p) => renderNode(p, 0, new Set()))}</div>
         </section>
-      ) : view === "list" ? (
+      ) : (
         <section className="card flush">
           <div className="table-wrap">
             <table className="table">
-              <thead><tr><th>Person</th><th>Role</th><th>Reports to</th><th className="num">Tasks</th><th className="num">Not started</th><th className="num">In progress</th>
+              <thead><tr><th>Person</th><th>Role</th><th>Team</th><th>Reports to</th><th className="num">Tasks</th><th className="num">Not started</th><th className="num">In progress</th>
                 <th className="num">Overdue</th><th className="num">Completed</th><th className="num">On time</th><th className="num">Reminders</th><th className="num">Escalations</th></tr></thead>
               <tbody>
                 {visible.filter(matches).map((p) => {
@@ -134,7 +238,7 @@ export function Team() {
                   return (
                     <tr key={p.id} className="clickable" onClick={() => nav(`/tasks${qs({ assignee_id: p.id })}`)}>
                       <td><div className="person"><Avatar name={p.name} size="sm" /><b>{p.name}</b></div></td>
-                      <td><RoleBadge r={p.role} /></td><td>{p.reports_to?.name ?? "—"}</td>
+                      <td><RoleBadge r={p.role} /></td><td>{p.team ? TEAM_LABELS[p.team] : "—"}</td><td>{p.reports_to?.name ?? "—"}</td>
                       <td className="num">{r?.total ?? 0}</td><td className="num">{r?.not_started ?? 0}</td><td className="num">{r?.in_progress ?? 0}</td>
                       <td className={`num${r?.overdue ? " text-red" : ""}`}>{r?.overdue ?? 0}</td><td className="num">{r?.completed ?? 0}</td>
                       <td className="num">{r?.completed ? `${Math.round((100 * r.completed_on_time) / r.completed)}%` : "—"}</td>
@@ -144,14 +248,6 @@ export function Team() {
                 })}
               </tbody>
             </table>
-          </div>
-        </section>
-      ) : (
-        <section className="card flush">
-          <Lazy3D load={loadOrg} className="org-3d" label={`Organization chart with ${visible.length} people`} fallback={<StaticFallback variant="cool" />}
-            props={{ nodes: nodes3d, onSelect: (id: string) => nav(`/tasks${qs({ assignee_id: id })}`) }} />
-          <div className="org-3d-tip" style={{ position: "relative", left: 0, bottom: 0, padding: "10px 16px" }}>
-            Drag to rotate · scroll or pinch to zoom · click a person to open their tasks
           </div>
         </section>
       )}
